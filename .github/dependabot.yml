@@ -6,6 +6,19 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+    ignore:
+      # typescript-eslint, used by eslint-config-next, supports TypeScript
+      # below 6.1. Remove this once it supports TypeScript 7.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+      # The React, JSX a11y, import and React Hooks plugins in
+      # eslint-config-next support ESLint 9 at most. Remove this once they
+      # support ESLint 10.
+      - dependency-name: "eslint"
+        update-types: ["version-update:semver-major"]
+      # Node.js types follow the Node.js 22 runtime that CI and Railpack use.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
     groups:
       npm-dependencies:
         patterns: ['*']
