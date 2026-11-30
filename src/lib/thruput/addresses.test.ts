@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { test, type TestContext } from "node:test";
 
-import { MockTransport, addressFromBase58, createThruputClient, hashFromBase58, toBase58, type EventQuery, type IdentifiedEvent } from "@thruputchain/client";
+import { MockTransport, addressFromBase58, addressToStrkey, createThruputClient, hashFromBase58, toBase58, type EventQuery, type IdentifiedEvent } from "@thruputchain/client";
 import { thruput_erc20_if as ERC20 } from "@thruputchain/client/contracts";
 
 import { loadAddressPageData } from "./addresses";
@@ -79,6 +79,18 @@ test("address merges incoming and outgoing native-token history with roots and d
     },
     { filters: [{ addresses: [addressFromBase58(address)] }], start: { order: "descending", anchor: { kind: "atEnd" } }, limit: 25 },
   ]);
+});
+
+test("address accepts a Z StrKey and loads the base58 address", async (t) => {
+  const client = await mockClient(t);
+  const roots = t.mock.method(client, "getTransactionsByRootAddress", async () => ({ transactions: [] }));
+  t.mock.method(client, "getEvents", async () => ({ events: [] }));
+
+  const result = await loadAddressPageData(addressToStrkey(addressFromBase58(address)));
+  assert.equal(result.status, "ok");
+  assert.equal(result.address, address);
+  assert.deepEqual(roots.mock.calls.map(({ arguments: args }) => args[0]?.address), [addressFromBase58(address)]);
+  assert.equal((await loadAddressPageData("ZINVALID")).status, "malformed");
 });
 
 test("address orders adjacent heights beyond safe integers without rounding", async (t) => {

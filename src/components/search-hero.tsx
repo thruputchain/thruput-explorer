@@ -7,7 +7,7 @@ import { FormEvent, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
-import { isBlockHeight, isTransactionHash, normalizeTransactionHash } from "@/lib/validation";
+import { isBlockHeight, isTransactionHash, normalizeTransactionHash, parseContractAddress, SEARCH_INPUT_MESSAGE } from "@/lib/validation";
 
 type SearchResponse =
   | { status: "ok"; href: string }
@@ -23,8 +23,8 @@ export function SearchHero() {
     event.preventDefault();
     const normalized = normalizeTransactionHash(hash);
 
-    if (!isBlockHeight(normalized) && !isTransactionHash(normalized)) {
-      setError("Enter a block height or a base58 transaction hash or address (32 bytes).");
+    if (!isBlockHeight(normalized) && !isTransactionHash(normalized) && !parseContractAddress(normalized)) {
+      setError(SEARCH_INPUT_MESSAGE);
       return;
     }
 

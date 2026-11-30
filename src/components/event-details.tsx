@@ -1,10 +1,9 @@
-import Link from "next/link";
 import { toBase58 } from "@thruputchain/client";
 import { NATIVE_TOKEN_ADDRESS } from "@thruputchain/protocol";
+import { AddressLink } from "@/components/address";
 import { InspectionDetails, RawInput } from "@/components/inspection-details";
 import { TokenEventBadge } from "@/components/token-event-badge";
 import { BlockLink } from "@/components/block-link";
-import { shortenIdentifier } from "@/lib/format";
 import type { EventView } from "@/lib/thruput/types";
 
 export function EventName({ event }: { event: EventView }) {
@@ -55,7 +54,7 @@ function EventFields({ event }: { event: EventView }) {
           <div>
             <dt className="text-muted-foreground">From</dt>
             <dd>
-              <AddressLink address={event.decoded.from} />
+              <AddressLink address={event.decoded.from} short className="hover:underline underline-offset-4" />
             </dd>
           </div>
         ) : null}
@@ -63,7 +62,7 @@ function EventFields({ event }: { event: EventView }) {
           <div>
             <dt className="text-muted-foreground">To</dt>
             <dd>
-              <AddressLink address={event.decoded.to} />
+              <AddressLink address={event.decoded.to} short className="hover:underline underline-offset-4" />
             </dd>
           </div>
         ) : null}
@@ -93,16 +92,4 @@ function EventFields({ event }: { event: EventView }) {
       "No fields"
     );
   return null;
-}
-
-function AddressLink({ address }: { address: string }) {
-  return (
-    <Link
-      href={`/address/${address}`}
-      title={address}
-      className="hover:underline underline-offset-4"
-    >
-      {shortenIdentifier(address)}
-    </Link>
-  );
 }

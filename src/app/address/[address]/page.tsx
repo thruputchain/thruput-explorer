@@ -2,6 +2,8 @@ import { AlertCircleIcon } from "lucide-react";
 import { Suspense } from "react";
 import Link from "next/link";
 import { BlockLink } from "@/components/block-link";
+import { AddressLink, AddressText, AddressValue } from "@/components/address";
+import { IdentifierValue } from "@/components/identifier-value";
 import { FieldRow } from "@/components/transaction/field-row";
 import { shortenIdentifier } from "@/lib/format";
 import { TransactionActivityRow } from "@/components/transaction-activity-row";
@@ -59,9 +61,10 @@ export default async function AddressPage({
             ? data.label
             : (contract?.name ?? (contract ? "Contract" : "Address"))
         }
-        value={data.address}
+        identifier={data.status === "malformed"
+          ? <IdentifierValue value={data.address} copyLabel="Copy address" />
+          : <AddressValue address={data.address} />}
         badges={badges}
-        copyLabel="Copy address"
       />
 
       <div className="app-container flex flex-col gap-6 py-8">
@@ -165,7 +168,7 @@ function AddressSummaryCard({
       <CardContent>
         <dl>
           <FieldRow label="Address">
-            <span className="break-all">{data.address}</span>
+            <span className="break-all"><AddressText address={data.address} /></span>
           </FieldRow>
           <FieldRow label="Native balance">
             {data.nativeBalance
@@ -426,25 +429,23 @@ function TokenEventRow({ event }: { event: AddressEventView }) {
         <BlockLink height={event.blockHeight} />
       </TableCell>
       <TableCell>
-        <AddressLink value={decoded?.from} />
+        <OptionalAddressLink value={decoded?.from} />
       </TableCell>
       <TableCell>
-        <AddressLink value={decoded?.to} />
+        <OptionalAddressLink value={decoded?.to} />
       </TableCell>
       <TableCell className="text-right">{amount}</TableCell>
     </TableRow>
   );
 }
 
-function AddressLink({ value }: { value?: string }) {
+function OptionalAddressLink({ value }: { value?: string }) {
   return value ? (
-    <Link
+    <AddressLink
+      address={value}
+      short
       className="font-mono underline-offset-4 hover:underline"
-      href={`/address/${value}`}
-      title={value}
-    >
-      {shortenIdentifier(value)}
-    </Link>
+    />
   ) : (
     <span className="text-muted-foreground">-</span>
   );

@@ -1,3 +1,6 @@
+import type { ReactNode } from "react";
+
+import { AddressText } from "@/components/address";
 import { BlockLink } from "@/components/block-link";
 import { FieldRow } from "./field-row";
 
@@ -43,7 +46,7 @@ export function TransactionSummaryCard({ data }: { data: TransactionPageData }) 
 }
 
 function getExecutionDetails(data: TransactionPageData) {
-  const details: Array<{ label: string; value: string }> = [];
+  const details: Array<{ label: string; value: ReactNode }> = [];
 
   if (data.status.status === "unsupported") details.push({ label: "Unsupported status", value: data.status.rawJson });
   const failure = data.status.status === "recentFailure" ? data.status : "recentFailure" in data.status ? data.status.recentFailure : undefined;
@@ -51,7 +54,7 @@ function getExecutionDetails(data: TransactionPageData) {
     if (data.status.status !== "recentFailure") details.push({ label: "Recent attempt height", value: failure.attemptHeight });
     const cause = failure.cause;
     if (cause.kind === "dbConflict") {
-      details.push({ label: "Conflict address", value: cause.conflict.address });
+      details.push({ label: "Conflict address", value: <AddressText address={cause.conflict.address} /> });
       details.push({ label: "Conflict key", value: cause.conflict.key });
       details.push({ label: "Conflict code", value: cause.conflict.code });
     } else if (cause.kind === "contractRejected") {

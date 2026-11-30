@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { AddressFormatProvider } from "@/components/address-format-provider";
 import { TransactionInputCard } from "./transaction-input-card";
 import type { CallPreview } from "@/lib/thruput/transaction-input";
 
@@ -10,7 +12,7 @@ test("deployment with an initializer retains hash and funding with one wallet la
     metadata: "Current spec", displayMethod: "Counter.initialize",
     arguments: [{ name: "count", type: "u64", value: "42" }],
   };
-  const markup = renderToStaticMarkup(await TransactionInputCard({ data: {
+  const card = await TransactionInputCard({ data: {
     hash: "transaction", rpcUrl: "http://localhost", status: { status: "committed", height: "4" }, receipt: null,
     loadInput: async () => ({
       status: "available", blockHeight: "4", transactionXdr: "0x", omitted: 0,
@@ -19,7 +21,8 @@ test("deployment with an initializer retains hash and funding with one wallet la
       } },
       requested: [call],
     }),
-  } }));
+  } });
+  const markup = renderToStaticMarkup(createElement(AddressFormatProvider, { initialFormat: "base58", children: card }));
   assert.match(markup, /deployed-contract-hash/);
   assert.match(markup, /12 native tokens/);
   assert.match(markup, /aria-label="Requested call"/);

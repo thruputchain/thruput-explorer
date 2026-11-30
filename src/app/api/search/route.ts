@@ -2,7 +2,7 @@ import { hashFromBase58 } from "@thruputchain/client";
 
 import { createExplorerThruputClient } from "@/lib/thruput/client";
 import { toRpcFailure } from "@/lib/thruput/rpc";
-import { isBlockHeight, isTransactionHash, normalizeTransactionHash } from "@/lib/validation";
+import { isBlockHeight, isTransactionHash, normalizeTransactionHash, parseContractAddress, SEARCH_INPUT_MESSAGE } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
 
@@ -16,10 +16,9 @@ export async function POST(request: Request) {
   }
 
   if (!isTransactionHash(query)) {
-    return Response.json(
-      { status: "malformed", message: "Enter a block height or a base58 transaction hash or address (32 bytes)." },
-      { status: 400 },
-    );
+    // A StrKey can only be an address, so it needs no transaction lookup.
+    if (parseContractAddress(query)) return Response.json({ status: "ok", href: `/address/${query}` });
+    return Response.json({ status: "malformed", message: SEARCH_INPUT_MESSAGE }, { status: 400 });
   }
 
   try {

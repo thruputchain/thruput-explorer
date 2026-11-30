@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react";
 import { toBase58 } from "@thruputchain/client";
 
+import { IdentifierValue } from "@/components/identifier-value";
 import { PageHeader } from "@/components/page-header";
 import { BlockLink } from "@/components/block-link";
 import { RpcAlert } from "@/components/rpc-alert";
@@ -43,8 +44,7 @@ export default async function BlockPage({
     <main>
       <PageHeader
         title={`Block ${height}`}
-        value={toBase58(block.blockHash)}
-        copyLabel="Copy block hash"
+        identifier={<IdentifierValue value={toBase58(block.blockHash)} copyLabel="Copy block hash" />}
         actions={
           <nav aria-label="Block navigation" className="flex flex-wrap gap-3">
             {transactions.status === "ok" &&

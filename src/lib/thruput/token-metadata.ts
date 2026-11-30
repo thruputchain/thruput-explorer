@@ -2,7 +2,6 @@ import { addressFromBase58, type ThruputClient } from "@thruputchain/client";
 import { ERC20Metadata } from "@thruputchain/client/contracts";
 
 import { NATIVE_TOKEN_ADDRESS } from "./client";
-import { normalizeContractAddress } from "../validation";
 
 export type TokenMetadata = {
   name?: string;
@@ -16,7 +15,7 @@ const BUILT_IN_TOKEN_METADATA: Record<string, TokenMetadata> = {
 };
 
 export function getBuiltInTokenMetadata(address: string): TokenMetadata | undefined {
-  return BUILT_IN_TOKEN_METADATA[normalizeContractAddress(address)];
+  return BUILT_IN_TOKEN_METADATA[address];
 }
 
 export async function getTokenMetadata(client: ThruputClient, address: string): Promise<TokenMetadata | undefined> {

@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { AddressText } from "@/components/address";
 import { Card, CardContent } from "@/components/ui/card";
 import { InspectionDetails, RawInput } from "@/components/inspection-details";
 import { JsonCode } from "@/components/json-code";
@@ -41,7 +42,7 @@ export function TransactionTechnicalCard({
               {data.receipt.events.map((event, index) => (
                 <div key={index} className="flex min-w-0 flex-col gap-2">
                   <p className="font-mono wrap-anywhere">
-                    Event #{index + 1} · {event.contractAddress}
+                    Event #{index + 1} · <AddressText address={event.contractAddress} />
                   </p>
                   <RawInput
                     value={JSON.stringify(
@@ -109,7 +110,7 @@ function CallEvidence({ call, title }: { call: CallPreview; title: string }) {
       <h3 className="font-medium">{title}</h3>
       <dl>
         <FieldRow label="Interface">{call.method ?? "Unknown"}</FieldRow>
-        <FieldRow label="Target">{call.target}</FieldRow>
+        <FieldRow label="Target"><AddressText address={call.target} /></FieldRow>
         <FieldRow label="Selector">{call.selector}</FieldRow>
         <FieldRow label="Requested gas">{call.gasLimit}</FieldRow>
         <FieldRow label="Calldata">{call.calldata}</FieldRow>

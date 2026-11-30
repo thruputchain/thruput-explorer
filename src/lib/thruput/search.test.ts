@@ -46,6 +46,19 @@ test("search prefers known transactions and routes unknown hashes to addresses",
   });
 });
 
+test("StrKey address search routes to the address without a transaction lookup", async (t) => {
+  const connect = t.mock.method(sdk, "createThruputClient", async () => { throw new Error("Unexpected connection"); });
+  const strkey = sdk.addressToStrkey(addressFromBase58(hash));
+  const response = await POST(request(` ${strkey} `));
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { status: "ok", href: `/address/${strkey}` });
+  assert.equal(connect.mock.callCount(), 0);
+
+  const invalid = await POST(request(strkey.toLowerCase()));
+  assert.equal(invalid.status, 400);
+  assert.equal(connect.mock.callCount(), 0);
+});
+
 test("address search performs no unused balance, history or metadata reads", async (t) => {
   const client = await createThruputClient({ transport: new MockTransport() });
   t.mock.method(sdk, "createThruputClient", async () => client);

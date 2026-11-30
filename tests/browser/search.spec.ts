@@ -52,7 +52,7 @@ test("malformed input shows validation without a search request", async ({ page 
   });
   await page.getByRole("textbox").fill("not-a-hash");
   await page.getByRole("button", { name: "Search", exact: true }).click();
-  await expect(page.getByText("Enter a block height or a base58 transaction hash or address (32 bytes).", { exact: true })).toBeVisible();
+  await expect(page.getByText("Enter a block height, a base58 transaction hash, or an address (base58 or StrKey).", { exact: true })).toBeVisible();
   await expect(page.getByRole("textbox")).toHaveAttribute("aria-invalid", "true");
   expect(requests).toEqual([]);
 });

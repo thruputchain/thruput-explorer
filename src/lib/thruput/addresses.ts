@@ -1,7 +1,7 @@
 import { addressFromBase58, toBase58, toHex0x, type IdentifiedEvent } from "@thruputchain/client";
 import { thruput_erc20_if as ERC20 } from "@thruputchain/client/contracts";
 
-import { isContractAddress, normalizeContractAddress } from "@/lib/validation";
+import { parseContractAddress } from "@/lib/validation";
 
 import { createExplorerThruputClient, getExplorerRpcConfig, historyPageLimit } from "./client";
 import { getNativeBalance, type NativeBalanceView } from "./native-balance";
@@ -62,11 +62,11 @@ export type AddressEventView = {
 };
 
 export async function loadAddressPageData(addressInput: string): Promise<AddressPageData> {
-  const address = normalizeContractAddress(addressInput);
+  const address = parseContractAddress(addressInput);
   const { rpcUrl, nativeToken } = getExplorerRpcConfig();
 
-  if (!isContractAddress(address)) {
-    return { status: "malformed", address, rpcUrl, reason: "Malformed address" };
+  if (!address) {
+    return { status: "malformed", address: addressInput.trim(), rpcUrl, reason: "Malformed address" };
   }
 
   try {
