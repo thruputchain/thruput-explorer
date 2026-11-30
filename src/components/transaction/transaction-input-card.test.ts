@@ -30,6 +30,7 @@ test("deployment with an initializer retains hash and funding with one wallet la
   assert.match(markup, />42</);
   assert.equal((markup.match(/>Wallet</g) ?? []).length, 1);
   assert.match(markup, />Contract deployment</);
+  assert.doesNotMatch(markup, />Call 1</);
 });
 
 test("wallet grants list minted token trees and the tokens each call receives", async () => {
@@ -59,4 +60,24 @@ test("wallet grants list minted token trees and the tokens each call receives", 
   assert.match(markup, /0x010203/);
   assert.match(markup, />Call 1</);
   assert.match(markup, /<li>Mint 1<\/li>/);
+  assert.match(markup, /Child grant at depth 1/);
+});
+
+test("a wallet request that only mints shows the grants and the root invocation", async () => {
+  const markup = renderToStaticMarkup(await TransactionInputCard({ data: {
+    hash: "transaction", rpcUrl: "http://localhost", status: { status: "committed", height: "4" }, receipt: null,
+    loadInput: async () => ({
+      status: "available", blockHeight: "4", transactionXdr: "0x", omitted: 0,
+      root: {
+        target: "wallet-address", selector: "0x01", calldata: "0x", gasLimit: "100",
+        metadata: "Built-in native ABI preview", displayMethod: "DefaultWallet.execute",
+      },
+      mints: [{ status: "decoded", nodes: [{ depth: 0, consumer: "consumer-root", payload: "0x" }] }],
+      requested: [],
+    }),
+  } }));
+  assert.match(markup, /aria-label="Minted auth tokens"/);
+  assert.match(markup, /aria-label="Root invocation"/);
+  assert.match(markup, />DefaultWallet.execute</);
+  assert.doesNotMatch(markup, />Call 1</);
 });

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 import {
   MockTransport,
   createThruputClient,
@@ -22,6 +22,8 @@ import {
   authTokenPayload,
   contractAddress,
   type AuthTokenNode,
+  type ContractAddress,
+  type Invocation,
 } from "@thruputchain/protocol";
 import fixture from "../../../tests/fixtures/counter-deploy-input.json";
 import { loadTransactionInput } from "./transaction-input";
@@ -193,34 +195,27 @@ test("direct and wrapped Counter calls decode without inventing child outcomes",
   }
 });
 
-test("wallet requests that mint and forward auth tokens show their grants", async (t) => {
-  const client = await createThruputClient({ transport: new MockTransport() });
-  const tx = transaction();
-  const target = tx.invocation.invoked_address;
-  const node = (consumer: number, payload: number[], children: AuthTokenNode[] = []) => ({
+type WalletTokens = DefaultWallet.v0_1.ExecuteArgs["calls"][number]["tokens"];
+
+const grantNode = (
+  consumer: number,
+  payload: number[],
+  children: AuthTokenNode[] = [],
+) =>
+  ({
     consumer_address: contractAddress(new Uint8Array(32).fill(consumer)),
     payload: authTokenPayload(new Uint8Array(payload)),
     child_nodes: children,
   }) as AuthTokenNode;
-  const grant = serialize(node(1, [0xaa], [node(2, [0xbb])]), codec.AuthTokenNode);
-  const call = (tokens: DefaultWallet.v0_1.ExecuteArgs["calls"][number]["tokens"]) => ({
-    target,
-    entrypoint: deriveEntrypointID("Counter", "0.1.0", "get"),
-    calldata: calldata(new Uint8Array()),
-    gas_limit: gasAmount(100000n),
-    tokens,
-  });
-  tx.invocation = DefaultWallet.v0_1.execute.call({
-    address: target,
-    gasLimit: gasAmount(1000000n),
-    args: {
-      mints: [grant, new Uint8Array([1, 2, 3])],
-      calls: [
-        call([{ case: "Minted", value: [0n] }]),
-        call([{ case: "Returned", value: { call: 0n, index: 0n } }]),
-      ],
-    },
-  }).invocation;
+
+/** Load a transaction whose root, and every call it requests, is the native wallet. */
+async function loadWalletInput(
+  t: TestContext,
+  root: (target: ContractAddress) => Invocation,
+) {
+  const client = await createThruputClient({ transport: new MockTransport() });
+  const tx = transaction();
+  tx.invocation = root(tx.invocation.invoked_address);
   const bytes = serialize(tx, codec.Transaction);
   const hash = new Uint8Array(createHash("sha256").update(bytes).digest());
   t.mock.method(client, "getTransactionInput", async () => ({
@@ -247,23 +242,114 @@ test("wallet requests that mint and forward auth tokens show their grants", asyn
     contractXdr: serialize(walletContract, codec.Contract),
   }));
   const result = await loadTransactionInput(client, toBase58(hash));
-  assert.equal(result.status, "available");
-  if (result.status !== "available") assert.fail();
+  if (result.status !== "available") assert.fail(result.reason);
+  return result;
+}
+
+const execute = (mints: Uint8Array[], tokens: WalletTokens[]) =>
+  (target: ContractAddress) =>
+    DefaultWallet.v0_1.execute.call({
+      address: target,
+      gasLimit: gasAmount(1000000n),
+      args: {
+        mints,
+        calls: tokens.map((callTokens) => ({
+          target,
+          entrypoint: deriveEntrypointID("Counter", "0.1.0", "get"),
+          calldata: calldata(new Uint8Array()),
+          gas_limit: gasAmount(100000n),
+          tokens: callTokens,
+        })),
+      },
+    }).invocation;
+
+test("wallet requests that mint and forward auth tokens show their grants", async (t) => {
+  const tree = grantNode(1, [0xaa], [
+    grantNode(2, [0xbb], [grantNode(3, [0xcc])]),
+    grantNode(4, [0xdd]),
+  ]);
+  const result = await loadWalletInput(
+    t,
+    execute(
+      [serialize(tree, codec.AuthTokenNode), new Uint8Array([1, 2, 3])],
+      [
+        [{ case: "Minted", value: [0n] }],
+        [{ case: "Returned", value: { call: 0n, index: 0n } }],
+      ],
+    ),
+  );
   assert.doesNotMatch(result.root.metadata, /Malformed/);
+  const node = (depth: number, consumer: number, payload: string) => ({
+    depth,
+    consumer: toBase58(new Uint8Array(32).fill(consumer)),
+    payload,
+  });
   assert.deepEqual(result.mints, [
     {
       status: "decoded",
-      nodes: [
-        { depth: 0, consumer: toBase58(new Uint8Array(32).fill(1)), payload: "0xaa" },
-        { depth: 1, consumer: toBase58(new Uint8Array(32).fill(2)), payload: "0xbb" },
-      ],
+      // Depth-first, children in calldata order.
+      nodes: [node(0, 1, "0xaa"), node(1, 2, "0xbb"), node(2, 3, "0xcc"), node(1, 4, "0xdd")],
     },
     { status: "unreadable", bytes: "0x010203" },
   ]);
   assert.deepEqual(
     result.requested.map((preview) => preview.tokens),
-    [["Mint 1"], ["Token 1 returned by call 1"]],
+    [["Mint 1"], ["Returned token 1 of call 1"]],
   );
+  assert.equal(result.truncated, false);
+});
+
+test("token references to a missing mint or a later call are marked", async (t) => {
+  const result = await loadWalletInput(
+    t,
+    execute(
+      [],
+      [
+        [
+          { case: "Minted", value: [0n] },
+          { case: "Returned", value: { call: 0n, index: 0n } },
+        ],
+        [{ case: "Returned", value: { call: 1n, index: 2n } }],
+      ],
+    ),
+  );
+  assert.deepEqual(
+    result.requested.map((preview) => preview.tokens),
+    [
+      ["Mint 1 (no such mint)", "Returned token 1 of call 1 (not an earlier call)"],
+      ["Returned token 3 of call 2 (not an earlier call)"],
+    ],
+  );
+});
+
+test("a grant tree preview stops at 128 nodes and reports truncation", async (t) => {
+  // Four levels of four children: 1 + 4 + 16 + 64 + 256 nodes.
+  const level = (depth: number): AuthTokenNode =>
+    grantNode(depth, [], depth === 4 ? [] : Array.from({ length: 4 }, () => level(depth + 1)));
+  const result = await loadWalletInput(
+    t,
+    execute([serialize(level(0), codec.AuthTokenNode)], []),
+  );
+  const [mint] = result.mints;
+  if (mint.status !== "decoded") assert.fail();
+  assert.equal(mint.nodes.length, 128);
+  assert.equal(result.truncated, true);
+});
+
+test("only malformed wallet calldata is labelled malformed", async (t) => {
+  const malformed = await loadWalletInput(t, (target) => ({
+    ...execute([], [])(target),
+    calldata: calldata(new Uint8Array([1, 2, 3])),
+  }));
+  assert.match(malformed.root.metadata, /Malformed wallet request/);
+  assert.deepEqual([malformed.mints, malformed.requested], [[], []]);
+
+  const unknown = await loadWalletInput(t, (target) => ({
+    ...execute([], [])(target),
+    entrypoint: deriveEntrypointID("DefaultWallet", "0.1.0", "unknown"),
+  }));
+  assert.doesNotMatch(unknown.root.metadata, /Malformed/);
+  assert.deepEqual([unknown.mints, unknown.requested], [[], []]);
 });
 
 test("unavailable and hash-mismatched inputs do not become call previews", async (t) => {

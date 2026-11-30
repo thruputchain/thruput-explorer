@@ -103,16 +103,16 @@ function describeMint(mint: WalletMint, budget: DisplayBudget): MintView {
     return { status: "unreadable", bytes: budget.text(toHex0x(mint.bytes)) };
   const nodes: { node: AuthTokenNode; depth: number }[] = [];
   const pending = [{ node: mint.node, depth: 0 }];
-  while (pending.length > 0 && nodes.length <= GRANT_NODE_LIMIT) {
+  while (pending.length > 0 && nodes.length < GRANT_NODE_LIMIT) {
     const next = pending.pop()!;
     nodes.push(next);
     for (const child of [...next.node.child_nodes].reverse())
       pending.push({ node: child, depth: next.depth + 1 });
   }
-  if (nodes.length > GRANT_NODE_LIMIT) budget.truncated = true;
+  if (pending.length > 0) budget.truncated = true;
   return {
     status: "decoded",
-    nodes: budget.rows(nodes.slice(0, GRANT_NODE_LIMIT), ({ node, depth }) => ({
+    nodes: budget.rows(nodes, ({ node, depth }) => ({
       depth,
       consumer: toBase58(node.consumer_address),
       payload: budget.text(toHex0x(node.payload)),
@@ -262,6 +262,11 @@ export async function loadTransactionInput(
         root.view.metadata += " Malformed wallet request.";
       }
     }
+    // Mints render first, so they use the display budget before the calls.
+    const mints = budget.rows(request?.mints ?? [], (mint) =>
+      describeMint(mint, budget),
+    );
+    const mintCount = BigInt(request?.mints.length ?? 0);
     const calls = request?.calls ?? [];
     const previewed = calls.slice(0, REQUESTED_CALL_LIMIT);
     // Bound metadata fan-out, including attacker-controlled wallet call counts.
@@ -277,20 +282,22 @@ export async function loadTransactionInput(
     requested.forEach((view, index) => {
       const tokens = previewed[index].tokens;
       if (tokens.length > 0)
-        view.tokens = budget.rows(tokens, (token) =>
-          token.case === "Minted"
-            ? `Mint ${token.value[0] + 1n}`
-            : `Token ${token.value.index + 1n} returned by call ${token.value.call + 1n}`,
-        );
+        view.tokens = budget.rows(tokens, (token) => {
+          // Calldata can name a mint or call that does not exist; say so.
+          if (token.case === "Minted") {
+            const mint = token.value[0];
+            return `Mint ${mint + 1n}${mint < mintCount ? "" : " (no such mint)"}`;
+          }
+          const { call, index: position } = token.value;
+          return `Returned token ${position + 1n} of call ${call + 1n}${call < BigInt(index) ? "" : " (not an earlier call)"}`;
+        });
     });
     return {
       status: "available",
       blockHeight: input.blockHeight.toString(),
       transactionXdr: toHex0x(input.transactionXdr),
       root: root.view,
-      mints: budget.rows(request?.mints ?? [], (mint) =>
-        describeMint(mint, budget),
-      ),
+      mints,
       requested,
       omitted: Math.max(0, calls.length - REQUESTED_CALL_LIMIT),
       truncated: budget.truncated,

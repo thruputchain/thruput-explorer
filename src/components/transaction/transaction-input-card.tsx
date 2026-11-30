@@ -151,6 +151,10 @@ function MintedTokens({ mints }: { mints: MintView[] }) {
                   // Cap the indent: a malformed request can nest deeper than the network allows.
                   style={{ marginLeft: `${Math.min(node.depth, 6)}rem` }}
                 >
+                  <span className="sr-only">
+                    {node.depth === 0 ? "Root grant, " : `Child grant at depth ${node.depth}, `}
+                    consumer{" "}
+                  </span>
                   <AddressLink
                     address={node.consumer}
                     className="break-all hover:underline underline-offset-4"
