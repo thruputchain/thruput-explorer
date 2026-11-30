@@ -22,7 +22,7 @@ test("deployment with an initializer retains hash and funding with one wallet la
       requested: [call],
     }),
   } });
-  const markup = renderToStaticMarkup(createElement(AddressFormatProvider, { initialFormat: "base58", children: card }));
+  const markup = renderToStaticMarkup(createElement(AddressFormatProvider, { initialFormat: "base58" }, card));
   assert.match(markup, /deployed-contract-hash/);
   assert.match(markup, /12 native tokens/);
   assert.match(markup, /aria-label="Requested call"/);
