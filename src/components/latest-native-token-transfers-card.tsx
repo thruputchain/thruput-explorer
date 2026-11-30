@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AddressLink } from "@/components/address";
 import { BlockLink } from "@/components/block-link";
 import { shortenIdentifier } from "@/lib/format";
 
@@ -17,7 +18,7 @@ export async function LatestNativeTokenTransfersCard() {
           <CardTitle>Latest Token Transfers</CardTitle>
           <CardAction>
             <Button asChild variant="outline" size="sm">
-              <Link href={`/address/${data.nativeTokenAddress}`}>View all</Link>
+              <AddressLink address={data.nativeTokenAddress}>View all</AddressLink>
             </Button>
           </CardAction>
         </CardHeader>
@@ -46,8 +47,8 @@ export async function LatestNativeTokenTransfersCard() {
                       </Link>
                     </TableCell>
                     <TableCell><BlockLink height={transfer.blockHeight} /></TableCell>
-                    <TableCell><AddressLink value={transfer.from} fallback={transfer.name} /></TableCell>
-                    <TableCell><AddressLink value={transfer.to} fallback={transfer.name} /></TableCell>
+                    <TableCell><OptionalAddressLink value={transfer.from} fallback={transfer.name} /></TableCell>
+                    <TableCell><OptionalAddressLink value={transfer.to} fallback={transfer.name} /></TableCell>
                     <TableCell className="text-right">{transfer.amount} {transfer.symbol}</TableCell>
                   </TableRow>
                 ))}
@@ -73,11 +74,9 @@ export function LatestNativeTokenTransfersFallback() {
   );
 }
 
-function AddressLink({ value, fallback }: { value?: string; fallback: string }) {
+function OptionalAddressLink({ value, fallback }: { value?: string; fallback: string }) {
   return value ? (
-    <Link className="font-mono underline-offset-4 hover:underline" href={`/address/${value}`} title={value}>
-      {shortenIdentifier(value)}
-    </Link>
+    <AddressLink address={value} short className="font-mono underline-offset-4 hover:underline" />
   ) : (
     <span className="text-muted-foreground">{fallback}</span>
   );

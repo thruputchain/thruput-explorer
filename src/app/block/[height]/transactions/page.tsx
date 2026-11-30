@@ -1,6 +1,7 @@
 import { toBase58 } from "@thruputchain/client";
 
 import { BlockActivityCard } from "@/components/block-activity-card";
+import { IdentifierValue } from "@/components/identifier-value";
 import { PageHeader } from "@/components/page-header";
 import { RpcAlert } from "@/components/rpc-alert";
 import { loadBlock, loadBlockTransactions } from "@/lib/thruput/blocks";
@@ -30,8 +31,7 @@ export default async function BlockTransactionsPage({
     <main>
       <PageHeader
         title={`Transactions in block ${height}`}
-        value={toBase58(block.data.blockHash)}
-        copyLabel="Copy block hash"
+        identifier={<IdentifierValue value={toBase58(block.data.blockHash)} copyLabel="Copy block hash" />}
         backHref={`/block/${height}`}
         backLabel="Block details"
       />

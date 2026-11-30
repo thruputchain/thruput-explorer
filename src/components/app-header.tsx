@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { AddressFormatToggle } from "./address-format-toggle";
 import { WalletMenu } from "./wallet-menu";
 
 export function AppHeader() {
@@ -15,7 +16,10 @@ export function AppHeader() {
             <span className="border-l pl-2 min-[384px]:pl-3">Thruput Explorer</span>
           </div>
         </Link>
-        <WalletMenu />
+        <div className="flex max-w-full flex-wrap items-start justify-end gap-2">
+          <AddressFormatToggle />
+          <WalletMenu />
+        </div>
       </div>
     </header>
   );

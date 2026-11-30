@@ -56,7 +56,8 @@ The shortcut follows wallet account changes and revocation. It lasts across in-a
 
 ## Data behavior
 
-- Search accepts a decimal block height or a base58 transaction hash or address. Base58 is case-sensitive. Opaque payloads and pagination cursors remain hex.
+- Search accepts a decimal block height, a base58 transaction hash, or an address in base58 or Thruput Z StrKey form. Base58 is case-sensitive, and a StrKey must be uppercase. Address pages accept both forms. Opaque payloads and pagination cursors remain hex.
+- The **Address format** toggle in the header shows addresses in base58 (the default) or StrKey. Address links and copy buttons use the selected format. A cookie stores the choice, so the server renders the same format on the next visit. Transaction hashes, block hashes, and block proposers (validator IDs) always use base58.
 - Block heights and amounts retain integer precision. Block transaction pages fetch up to 50 references, capped by the server limit, in unsigned hash-byte order. This is not execution order. A null next cursor ends the list. Invalid cursors, overlapping hashes and lost coverage require **Reload transactions**.
 - Commitment and execution are separate. Receipts show native execution outcomes, exact gas usage and return or abort data. A receipt error does not erase known commitment. Unknown outcomes retain their raw data. ERC20 events use generated decoders; other events show raw topics and data.
 - Token metadata uses one shared-state SDK batch per token. Balances use the returned state height. The native token has built-in metadata with seven decimals, and amounts display as, for example, `1.5 native tokens`; custom-token display supports up to 30 decimals.

@@ -1,6 +1,9 @@
 import type { Metadata, Viewport } from "next";
+import { cookies } from "next/headers";
 import "./globals.css";
+import { AddressFormatProvider } from "@/components/address-format-provider";
 import { AppHeader } from "@/components/app-header";
+import { ADDRESS_FORMAT_COOKIE, parseAddressFormat } from "@/lib/address-format";
 
 export const metadata: Metadata = {
   title: "Thruput Explorer",
@@ -15,16 +18,20 @@ export const viewport: Viewport = {
   colorScheme: "light dark",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const addressFormat = parseAddressFormat((await cookies()).get(ADDRESS_FORMAT_COOKIE)?.value);
+
   return (
     <html lang="en">
       <body className="flex min-h-svh flex-col">
-        <AppHeader />
-        {children}
+        <AddressFormatProvider initialFormat={addressFormat}>
+          <AppHeader />
+          {children}
+        </AddressFormatProvider>
       </body>
     </html>
   );

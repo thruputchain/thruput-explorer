@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { AddressLink } from "@/components/address";
 import { SpecValues } from "@/components/spec-values";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { FieldRow } from "./field-row";
@@ -69,11 +69,11 @@ export async function TransactionInputCard({
             ) : null}
             <dl>
               <FieldRow label={call.deployment ? "Wallet" : "Contract"}>
-                <AddressLink address={call.target} />
+                <AddressLink address={call.target} className="break-all hover:underline underline-offset-4" />
               </FieldRow>
               {wrapped && !input.root.deployment ? (
                 <FieldRow label="Wallet">
-                  <AddressLink address={input.root.target} />
+                  <AddressLink address={input.root.target} className="break-all hover:underline underline-offset-4" />
                 </FieldRow>
               ) : null}
               {call.deployment ? (
@@ -104,16 +104,5 @@ export async function TransactionInputCard({
         ) : null}
       </CardContent>
     </Card>
-  );
-}
-
-function AddressLink({ address }: { address: string }) {
-  return (
-    <Link
-      className="break-all hover:underline underline-offset-4"
-      href={`/address/${address}`}
-    >
-      {address}
-    </Link>
   );
 }

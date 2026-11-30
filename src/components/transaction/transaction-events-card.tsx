@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { AddressLink } from "@/components/address";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Table,
@@ -9,7 +9,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { EventDetails, EventName } from "@/components/event-details";
-import { shortenIdentifier } from "@/lib/format";
 import type { EventView } from "@/lib/thruput/types";
 
 export function TransactionEventsCard({ events }: { events: EventView[] }) {
@@ -42,8 +41,11 @@ export function TransactionEventsCard({ events }: { events: EventView[] }) {
                   <TableCell className="whitespace-normal align-top font-mono wrap-anywhere">
                     <AddressLink
                       address={event.contractAddress}
-                      name={event.contractName}
-                    />
+                      short
+                      className="hover:underline underline-offset-4"
+                    >
+                      {event.contractName}
+                    </AddressLink>
                   </TableCell>
                   <TableCell className="whitespace-normal align-top font-mono wrap-anywhere">
                     <EventName event={event} />
@@ -58,17 +60,5 @@ export function TransactionEventsCard({ events }: { events: EventView[] }) {
         )}
       </CardContent>
     </Card>
-  );
-}
-
-function AddressLink({ address, name }: { address: string; name?: string }) {
-  return (
-    <Link
-      href={`/address/${address}`}
-      title={address}
-      className="hover:underline underline-offset-4"
-    >
-      {name ?? shortenIdentifier(address)}
-    </Link>
   );
 }

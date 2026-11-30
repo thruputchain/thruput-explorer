@@ -1,9 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { ChevronDownIcon, LogOutIcon, WalletIcon } from "lucide-react";
 import { useWalletShortcut } from "@/hooks/use-wallet-shortcut";
-import { shortenIdentifier } from "@/lib/format";
+import { AddressLink, AddressText } from "@/components/address";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -17,13 +16,13 @@ export function WalletMenu() {
           <DropdownMenuTrigger asChild>
             <Button variant="outline" aria-label="Wallet menu">
               <WalletIcon data-icon="inline-start" />
-              {shortenIdentifier(wallet.address)}
+              <AddressText address={wallet.address} short />
               <ChevronDownIcon data-icon="inline-end" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuGroup>
-              <DropdownMenuItem asChild><Link href={`/address/${wallet.address}`}><WalletIcon />View wallet</Link></DropdownMenuItem>
+              <DropdownMenuItem asChild><AddressLink address={wallet.address}><WalletIcon />View wallet</AddressLink></DropdownMenuItem>
               <DropdownMenuItem onSelect={() => void wallet.disconnect()}><LogOutIcon />Disconnect</DropdownMenuItem>
             </DropdownMenuGroup>
           </DropdownMenuContent>
