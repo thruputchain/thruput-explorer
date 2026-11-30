@@ -11,7 +11,9 @@ import {
 import {
   getEffectiveContractSpec,
   readTransactionInput,
-  decodeDefaultWalletRequests,
+  describeDefaultWalletRequests,
+  type WalletMint,
+  type WalletRequestDescription,
 } from "@thruputchain/client/actions";
 import {
   createContractCallDecoder,
@@ -22,6 +24,7 @@ import { DefaultWalletSpec, ERC20Spec } from "@thruputchain/client/contracts";
 import {
   ContractType,
   HogexecPrecompiledNativeContracts,
+  type AuthTokenNode,
   type Invocation,
 } from "@thruputchain/protocol";
 
@@ -48,7 +51,21 @@ export interface CallPreview {
   deployment?: { hash: string; funding: string; initializer: string };
   args?: string;
   output?: string;
+  /** Auth tokens the wallet request forwards to this call, in calldata order. */
+  tokens?: string[];
 }
+
+/** One auth token node; depth 0 is the root of a mint. */
+export interface GrantNodeView {
+  depth: number;
+  consumer: string;
+  payload: string;
+}
+
+/** An auth token that a wallet request mints, in calldata order. */
+export type MintView =
+  | { status: "decoded"; nodes: GrantNodeView[] }
+  | { status: "unreadable"; bytes: string };
 
 export type TransactionInputView =
   | { status: "unavailable"; reason: string }
@@ -57,10 +74,14 @@ export type TransactionInputView =
       blockHeight: string;
       transactionXdr: string;
       root: CallPreview;
+      mints: MintView[];
       requested: CallPreview[];
       omitted: number;
       truncated?: boolean;
     };
+
+const REQUESTED_CALL_LIMIT = 32;
+const GRANT_NODE_LIMIT = 128;
 
 const nativeHash = (id: number) =>
   toBase58(
@@ -75,6 +96,29 @@ const walletHash = nativeHash(
 const tokenHash = nativeHash(
   HogexecPrecompiledNativeContracts.kNativeContractNativeToken,
 );
+
+/** Flatten a minted grant tree depth-first; an unreadable mint keeps its bytes. */
+function describeMint(mint: WalletMint, budget: DisplayBudget): MintView {
+  if (mint.kind === "unreadable")
+    return { status: "unreadable", bytes: budget.text(toHex0x(mint.bytes)) };
+  const nodes: { node: AuthTokenNode; depth: number }[] = [];
+  const pending = [{ node: mint.node, depth: 0 }];
+  while (pending.length > 0 && nodes.length < GRANT_NODE_LIMIT) {
+    const next = pending.pop()!;
+    nodes.push(next);
+    for (const child of [...next.node.child_nodes].reverse())
+      pending.push({ node: child, depth: next.depth + 1 });
+  }
+  if (pending.length > 0) budget.truncated = true;
+  return {
+    status: "decoded",
+    nodes: budget.rows(nodes, ({ node, depth }) => ({
+      depth,
+      consumer: toBase58(node.consumer_address),
+      payload: budget.text(toHex0x(node.payload)),
+    })),
+  };
+}
 
 /** Input identity is verified; spec selection remains a separately labelled preview. */
 export async function loadTransactionInput(
@@ -210,33 +254,52 @@ export async function loadTransactionInput(
       return { view, wallet };
     };
     const root = await describe(input.transaction.invocation, true);
-    let calls: Invocation[] = [];
+    let request: WalletRequestDescription | null = null;
     if (root.wallet) {
       try {
-        calls =
-          decodeDefaultWalletRequests(input.transaction.invocation)
-            ?.requestedCalls ?? [];
+        request = describeDefaultWalletRequests(input.transaction.invocation);
       } catch {
         root.view.metadata += " Malformed wallet request.";
       }
     }
+    // Mints render first, so they use the display budget before the calls.
+    const mints = budget.rows(request?.mints ?? [], (mint) =>
+      describeMint(mint, budget),
+    );
+    const mintCount = BigInt(request?.mints.length ?? 0);
+    const calls = request?.calls ?? [];
+    const previewed = calls.slice(0, REQUESTED_CALL_LIMIT);
     // Bound metadata fan-out, including attacker-controlled wallet call counts.
     const requested: CallPreview[] = [];
-    for (let offset = 0; offset < Math.min(calls.length, 32); offset += 4) {
+    for (let offset = 0; offset < previewed.length; offset += 4) {
       const batch = await Promise.all(
-        calls
-          .slice(offset, Math.min(offset + 4, 32))
-          .map((call) => describe(call, false)),
+        previewed
+          .slice(offset, offset + 4)
+          .map((call) => describe(call.invocation, false)),
       );
       requested.push(...batch.map((value) => value.view));
     }
+    requested.forEach((view, index) => {
+      const tokens = previewed[index].tokens;
+      if (tokens.length > 0)
+        view.tokens = budget.rows(tokens, (token) => {
+          // Calldata can name a mint or call that does not exist; say so.
+          if (token.case === "Minted") {
+            const mint = token.value[0];
+            return `Mint ${mint + 1n}${mint < mintCount ? "" : " (no such mint)"}`;
+          }
+          const { call, index: position } = token.value;
+          return `Returned token ${position + 1n} of call ${call + 1n}${call < BigInt(index) ? "" : " (not an earlier call)"}`;
+        });
+    });
     return {
       status: "available",
       blockHeight: input.blockHeight.toString(),
       transactionXdr: toHex0x(input.transactionXdr),
       root: root.view,
+      mints,
       requested,
-      omitted: Math.max(0, calls.length - 32),
+      omitted: Math.max(0, calls.length - REQUESTED_CALL_LIMIT),
       truncated: budget.truncated,
     };
   } catch (error) {
