@@ -19,6 +19,9 @@ import {
   calldata,
   ContractType,
   HogexecPrecompiledNativeContracts,
+  authTokenPayload,
+  contractAddress,
+  type AuthTokenNode,
 } from "@thruputchain/protocol";
 import fixture from "../../../tests/fixtures/counter-deploy-input.json";
 import { loadTransactionInput } from "./transaction-input";
@@ -188,6 +191,79 @@ test("direct and wrapped Counter calls decode without inventing child outcomes",
       );
     }
   }
+});
+
+test("wallet requests that mint and forward auth tokens show their grants", async (t) => {
+  const client = await createThruputClient({ transport: new MockTransport() });
+  const tx = transaction();
+  const target = tx.invocation.invoked_address;
+  const node = (consumer: number, payload: number[], children: AuthTokenNode[] = []) => ({
+    consumer_address: contractAddress(new Uint8Array(32).fill(consumer)),
+    payload: authTokenPayload(new Uint8Array(payload)),
+    child_nodes: children,
+  }) as AuthTokenNode;
+  const grant = serialize(node(1, [0xaa], [node(2, [0xbb])]), codec.AuthTokenNode);
+  const call = (tokens: DefaultWallet.v0_1.ExecuteArgs["calls"][number]["tokens"]) => ({
+    target,
+    entrypoint: deriveEntrypointID("Counter", "0.1.0", "get"),
+    calldata: calldata(new Uint8Array()),
+    gas_limit: gasAmount(100000n),
+    tokens,
+  });
+  tx.invocation = DefaultWallet.v0_1.execute.call({
+    address: target,
+    gasLimit: gasAmount(1000000n),
+    args: {
+      mints: [grant, new Uint8Array([1, 2, 3])],
+      calls: [
+        call([{ case: "Minted", value: [0n] }]),
+        call([{ case: "Returned", value: { call: 0n, index: 0n } }]),
+      ],
+    },
+  }).invocation;
+  const bytes = serialize(tx, codec.Transaction);
+  const hash = new Uint8Array(createHash("sha256").update(bytes).digest());
+  t.mock.method(client, "getTransactionInput", async () => ({
+    status: "available",
+    transactionHash: hash,
+    blockHeight: 4n,
+    transactionXdr: bytes,
+  }));
+  t.mock.method(
+    client,
+    "getEffectiveContract",
+    async ({ address, context }: { address: Uint8Array; context: "root" | "nested" }) => ({
+      address,
+      context,
+      stateBlockHeight: 5n,
+      selection: {
+        source: "networkDefault",
+        contract: { hash: walletHash, size: 0, contractType: ContractType.kNative },
+      },
+    }),
+  );
+  t.mock.method(client, "getContractArtifact", async () => ({
+    hash: walletHash,
+    contractXdr: serialize(walletContract, codec.Contract),
+  }));
+  const result = await loadTransactionInput(client, toBase58(hash));
+  assert.equal(result.status, "available");
+  if (result.status !== "available") assert.fail();
+  assert.doesNotMatch(result.root.metadata, /Malformed/);
+  assert.deepEqual(result.mints, [
+    {
+      status: "decoded",
+      nodes: [
+        { depth: 0, consumer: toBase58(new Uint8Array(32).fill(1)), payload: "0xaa" },
+        { depth: 1, consumer: toBase58(new Uint8Array(32).fill(2)), payload: "0xbb" },
+      ],
+    },
+    { status: "unreadable", bytes: "0x010203" },
+  ]);
+  assert.deepEqual(
+    result.requested.map((preview) => preview.tokens),
+    [["Mint 1"], ["Token 1 returned by call 1"]],
+  );
 });
 
 test("unavailable and hash-mismatched inputs do not become call previews", async (t) => {

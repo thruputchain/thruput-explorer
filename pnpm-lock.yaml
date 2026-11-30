@@ -18,11 +18,11 @@ importers:
         specifier: 5.3.0
         version: 5.3.0
       '@thruputchain/client':
-        specifier: 0.29.0
-        version: 0.29.0
+        specifier: 0.30.0
+        version: 0.30.0
       '@thruputchain/protocol':
-        specifier: 0.20.0
-        version: 0.20.0
+        specifier: 0.21.0
+        version: 0.21.0
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
@@ -61,8 +61,8 @@ importers:
         specifier: ^4.3.3
         version: 4.3.5
       '@thruputchain/testkit':
-        specifier: 0.1.0
-        version: 0.1.0(@thruputchain/client@0.29.0)
+        specifier: 0.2.0
+        version: 0.2.0(@thruputchain/client@0.30.0)
       '@types/node':
         specifier: ^22.20.5
         version: 22.20.5
@@ -1509,26 +1509,26 @@ packages:
   '@tailwindcss/postcss@4.3.5':
     resolution: {integrity: sha512-FAV37Tlx9wBiT/hkfgVD0Q6CWsP2oUX3lf28nrfjW8+ksILjnpuFulUqWDfNR4/ZiEHHDRBX8DUTzD1Rys687A==}
 
-  '@thruputchain/client@0.29.0':
-    resolution: {integrity: sha512-1WXJw0DppccFKDR/XXIQf47yQPBvhFDlklLJygqJFdY5mPUXRCAZpjWikbLqAr4nK8cCQSq7Akcu4QuYKvlb+Q==}
+  '@thruputchain/client@0.30.0':
+    resolution: {integrity: sha512-vn9S2vqEM/VpC6k+p0E1bguezY9axaU6wWL5o4zkae97vQqOq92/yN/16UJBrgnWFeGCCI9shpDZgK89Dx3vBA==}
     engines: {node: '>=22.12.0'}
 
-  '@thruputchain/contract-spec@0.20.0':
-    resolution: {integrity: sha512-jTNScXHs0JfFdywipJZFyxlP9fDQZUfNsiX6IpfC7T4FNyHkq3cIK6AUVVI739dRpqqgv6qDOs9un4ATYUWJag==}
+  '@thruputchain/contract-spec@0.21.0':
+    resolution: {integrity: sha512-HNqSHzAItMzL9Rn5TE5tAXeIUTWFQxtLFh0zugeX3G9klqxD1n4l69OkkWWjvxU4qXFVRBZ8CBO+ym+Xgya0Uw==}
     engines: {node: '>=22.12.0'}
 
-  '@thruputchain/protocol@0.20.0':
-    resolution: {integrity: sha512-R4nWFh+8NTplZhStILUhMgf2ynID+MPcWNEhMXd549i4czDSDKVbZX6cjFxwhfkBtqctgsvGprQ9XZ7DQxV3Sw==}
+  '@thruputchain/protocol@0.21.0':
+    resolution: {integrity: sha512-XwnFRQi4mbZBH1fXzTuuU1xKIYEfdCZxSmmgvjMfMt8kAKQtE+BDJCzBQx+93fI8cUnRzGhg2u1ZA3/D2o6J9w==}
     engines: {node: '>=22.12.0'}
 
-  '@thruputchain/testkit@0.1.0':
-    resolution: {integrity: sha512-/nsC1MNrUJQTftukId8d+b7HQECkmIXPrt4knokl5zUGo0ubq2hE8d/8XifZiyTTNeuUy87emVr7ERIV48gP6g==}
+  '@thruputchain/testkit@0.2.0':
+    resolution: {integrity: sha512-2vB1isnp6V8bV4Bt5ewBs+2fKsx0/AR1tuKlKggsp7iljODiDjQaBcC3WL0me3pK+sIJXrA3oTlVHD5vnj1Z2Q==}
     engines: {node: '>=22.12.0'}
     peerDependencies:
-      '@thruputchain/client': ^0.29.0
+      '@thruputchain/client': ^0.30.0
 
-  '@thruputchain/xdr@0.20.0':
-    resolution: {integrity: sha512-ofDE18gMm6dGAREOu90VA9kc2PgT7+NWmlPCu8BWME1VzGd3td1+1W4jHgoTnz1RpYPnRxn9MPpKA7SJhRYNuQ==}
+  '@thruputchain/xdr@0.21.0':
+    resolution: {integrity: sha512-v3ABaH02Q+H61qV/Vtk2Z+tXjkyL14KbQR1PxL6YKWjB5aAIv6Ys2Dl4Jvcmz/aawDDgyMyIkekj0GkPXkf0AA==}
     engines: {node: '>=22.12.0'}
 
   '@types/estree@1.0.10':
@@ -4557,32 +4557,32 @@ snapshots:
       postcss: 8.5.32
       tailwindcss: 4.3.5
 
-  '@thruputchain/client@0.29.0':
+  '@thruputchain/client@0.30.0':
     dependencies:
       '@noble/ed25519': 3.2.0
       '@noble/hashes': 2.4.0
       '@noble/post-quantum': 0.7.1
       '@scure/base': 2.0.0
-      '@thruputchain/contract-spec': 0.20.0
-      '@thruputchain/protocol': 0.20.0
-      '@thruputchain/xdr': 0.20.0
+      '@thruputchain/contract-spec': 0.21.0
+      '@thruputchain/protocol': 0.21.0
+      '@thruputchain/xdr': 0.21.0
 
-  '@thruputchain/contract-spec@0.20.0':
+  '@thruputchain/contract-spec@0.21.0':
     dependencies:
-      '@thruputchain/protocol': 0.20.0
-      '@thruputchain/xdr': 0.20.0
+      '@thruputchain/protocol': 0.21.0
+      '@thruputchain/xdr': 0.21.0
 
-  '@thruputchain/protocol@0.20.0':
+  '@thruputchain/protocol@0.21.0':
     dependencies:
       '@noble/hashes': 2.2.0
       '@scure/base': 2.0.0
-      '@thruputchain/xdr': 0.20.0
+      '@thruputchain/xdr': 0.21.0
 
-  '@thruputchain/testkit@0.1.0(@thruputchain/client@0.29.0)':
+  '@thruputchain/testkit@0.2.0(@thruputchain/client@0.30.0)':
     dependencies:
-      '@thruputchain/client': 0.29.0
+      '@thruputchain/client': 0.30.0
 
-  '@thruputchain/xdr@0.20.0': {}
+  '@thruputchain/xdr@0.21.0': {}
 
   '@types/estree@1.0.10': {}
 
