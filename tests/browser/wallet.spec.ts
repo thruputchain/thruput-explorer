@@ -61,6 +61,31 @@ test("several wallets open a dialog to choose one", async ({ page }) => {
   await expect(page.locator("html")).toHaveAttribute("data-connected-wallet", "other-wallet");
 });
 
+test("cancelling the wallet dialog returns focus to Connect wallet", async ({ page }) => {
+  await installWallet(page);
+  await installWallet(page, false, { id: "other-wallet", name: "Other Wallet" });
+  await page.goto("/");
+  const connect = page.getByRole("button", { name: "Connect wallet", exact: true });
+  await connect.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Connect a wallet" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(connect).toBeFocused();
+});
+
+test("the wallet dialog scrolls on a short screen", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 320 });
+  for (let index = 1; index <= 6; index++) await installWallet(page, false, { id: `wallet-${index}`, name: `Wallet ${index}` });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Connect wallet", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Connect a wallet" });
+  const box = await dialog.boundingBox();
+  expect(box && box.y >= 0 && box.y + box.height <= 320).toBe(true);
+  await dialog.getByRole("button", { name: "Wallet 6" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-connected-wallet", "wallet-6");
+});
+
 test("wallet-side revocation clears the shortcut", async ({ page }) => {
   await installWallet(page);
   await page.goto("/");

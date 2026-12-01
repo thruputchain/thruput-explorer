@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ChevronDownIcon, ChevronRightIcon, LogOutIcon, WalletIcon } from "lucide-react";
 import { useWalletShortcut } from "@/hooks/use-wallet-shortcut";
 import { AddressLink, AddressText } from "@/components/address";
@@ -12,6 +12,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem,
 export function WalletMenu() {
   const wallet = useWalletShortcut();
   const [choosing, setChoosing] = useState(false);
+  const connectButton = useRef<HTMLButtonElement>(null);
   return (
     <div className="flex max-w-full flex-col items-end gap-2">
       {wallet.address ? (
@@ -32,12 +33,13 @@ export function WalletMenu() {
         </DropdownMenu>
       ) : (
         // With several wallets installed, ask which one to use.
-        <Button variant="outline" disabled={wallet.busy || wallet.providers.length === 0} onClick={() => wallet.providers.length > 1 ? setChoosing(true) : void wallet.connect(wallet.providers[0])}>
+        <Button ref={connectButton} variant="outline" disabled={wallet.busy || wallet.providers.length === 0} onClick={() => wallet.providers.length > 1 ? setChoosing(true) : void wallet.connect(wallet.providers[0])}>
           <WalletIcon data-icon="inline-start" />{wallet.busy ? "Please wait…" : "Connect wallet"}
         </Button>
       )}
       <Dialog open={choosing} onOpenChange={setChoosing}>
-        <DialogContent>
+        {/* The dialog has no trigger, so return focus to the button that opened it. */}
+        <DialogContent onCloseAutoFocus={(event) => { event.preventDefault(); connectButton.current?.focus(); }}>
           <DialogHeader>
             <DialogTitle>Connect a wallet</DialogTitle>
             <DialogDescription>Choose the wallet to use with the explorer.</DialogDescription>
