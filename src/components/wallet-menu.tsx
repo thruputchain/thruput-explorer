@@ -1,14 +1,17 @@
 "use client";
 
-import { ChevronDownIcon, LogOutIcon, WalletIcon } from "lucide-react";
+import { useState } from "react";
+import { ChevronDownIcon, ChevronRightIcon, LogOutIcon, WalletIcon } from "lucide-react";
 import { useWalletShortcut } from "@/hooks/use-wallet-shortcut";
 import { AddressLink, AddressText } from "@/components/address";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 export function WalletMenu() {
   const wallet = useWalletShortcut();
+  const [choosing, setChoosing] = useState(false);
   return (
     <div className="flex max-w-full flex-col items-end gap-2">
       {wallet.address ? (
@@ -27,20 +30,29 @@ export function WalletMenu() {
             </DropdownMenuGroup>
           </DropdownMenuContent>
         </DropdownMenu>
-      ) : wallet.providers.length > 1 ? (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild><Button variant="outline" disabled={wallet.busy}>{wallet.busy ? "Please wait…" : "Connect wallet"}</Button></DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuGroup>
-              {wallet.providers.map((provider) => <DropdownMenuItem key={provider.info.id} onSelect={() => void wallet.connect(provider)}>{provider.info.name}</DropdownMenuItem>)}
-            </DropdownMenuGroup>
-          </DropdownMenuContent>
-        </DropdownMenu>
       ) : (
-        <Button variant="outline" disabled={wallet.busy || wallet.providers.length === 0} onClick={() => void wallet.connect(wallet.providers[0])}>
+        // With several wallets installed, ask which one to use.
+        <Button variant="outline" disabled={wallet.busy || wallet.providers.length === 0} onClick={() => wallet.providers.length > 1 ? setChoosing(true) : void wallet.connect(wallet.providers[0])}>
           <WalletIcon data-icon="inline-start" />{wallet.busy ? "Please wait…" : "Connect wallet"}
         </Button>
       )}
+      <Dialog open={choosing} onOpenChange={setChoosing}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Connect a wallet</DialogTitle>
+            <DialogDescription>Choose the wallet to use with the explorer.</DialogDescription>
+          </DialogHeader>
+          <ul className="grid gap-2">
+            {wallet.providers.map((provider) => (
+              <li key={provider.info.id}>
+                <Button variant="outline" className="w-full justify-between" onClick={() => { setChoosing(false); void wallet.connect(provider); }}>
+                  {provider.info.name}<ChevronRightIcon data-icon="inline-end" />
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </DialogContent>
+      </Dialog>
       {wallet.error ? <Alert className="max-w-sm"><AlertDescription>{wallet.error}</AlertDescription></Alert> : null}
     </div>
   );

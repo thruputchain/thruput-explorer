@@ -6,15 +6,16 @@ import { identifier } from "../../src/lib/thruput/test-fixtures";
 const signer = Ed25519Signer.fromSeed(new Uint8Array(32).fill(1));
 const account = { address: toBase58(createPubkeyAccount({ signer, nonce: 7n }).address), publicKey: toBase58(signer.publicKey.ed25519), nonce: "7" };
 
-async function installWallet(page: Page, reject = false) {
-  await page.addInitScript(({ account, reject, networkHash }) => {
+async function installWallet(page: Page, reject = false, info = { id: "test-wallet", name: "Test Wallet" }) {
+  await page.addInitScript(({ account, reject, networkHash, info }) => {
     let listener: ((session: unknown) => void) | undefined;
     const session = { networkHash, accounts: [account] };
     const provider = {
-      info: { id: "test-wallet", name: "Test Wallet", version: "2.0.0" },
+      info: { ...info, version: "2.0.0" },
       async request({ method }: { method: string }) {
         if (method === "connect") {
           if (reject) throw { code: 4001, message: "Request rejected" };
+          document.documentElement.dataset.connectedWallet = info.id;
           listener?.(session);
           return session;
         }
@@ -28,7 +29,7 @@ async function installWallet(page: Page, reject = false) {
     };
     window.addEventListener("test:wallet-disconnect", () => listener?.({ ...session, accounts: [] }));
     window.addEventListener("thruput:requestProvider", () => window.dispatchEvent(new CustomEvent("thruput:announceProvider", { detail: provider })));
-  }, { account, reject, networkHash: identifier(0xab) });
+  }, { account, reject, networkHash: identifier(0xab), info });
 }
 
 for (const width of [320, 1280]) {
@@ -46,6 +47,19 @@ for (const width of [320, 1280]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 }
+
+test("several wallets open a dialog to choose one", async ({ page }) => {
+  await installWallet(page);
+  await installWallet(page, false, { id: "other-wallet", name: "Other Wallet" });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Connect wallet", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Connect a wallet" });
+  await expect(dialog.getByRole("button", { name: "Test Wallet" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Other Wallet" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("button", { name: "Wallet menu" })).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-connected-wallet", "other-wallet");
+});
 
 test("wallet-side revocation clears the shortcut", async ({ page }) => {
   await installWallet(page);
