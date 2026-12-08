@@ -67,9 +67,13 @@ function getExecutionDetails(data: TransactionPageData) {
 
   if (data.status.status === "retry" || data.status.status === "dropped") {
     const { error } = data.status;
-    details.push({ label: "Error source", value: error.source });
-    if (error.name) details.push({ label: "Error name", value: error.name });
-    if (error.code !== undefined) details.push({ label: "Error code", value: String(error.code) });
+    if ("raw" in error) {
+      details.push({ label: "Error", value: error.raw });
+    } else {
+      details.push({ label: "Error source", value: error.source });
+      if (error.name) details.push({ label: "Error name", value: error.name });
+      details.push({ label: "Error code", value: String(error.code) });
+    }
   }
 
   return details;

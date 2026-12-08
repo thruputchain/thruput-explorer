@@ -1,5 +1,5 @@
 {
-  "artifact": "counter-v7.rv32a",
+  "artifact": "counter-v6.rv32a",
   "artifactSha256": "a30a03b40c243f94478169ba9a2f8e4367e1ec0d5a043971a5f6238c6f12f6e2",
   "artifactBytes": 6433,
   "specBytes": 548,

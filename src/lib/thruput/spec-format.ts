@@ -170,9 +170,16 @@ export function formatDefinition(
   }
   const params = typeParams(definition);
   return {
-    name: budget.text(
-      params.length ? `${id.declared}<${params.join(", ")}>` : id.declared,
-    ),
+    name: budget.format((write) => {
+      write(id.declared);
+      if (!params.length) return;
+      write("<");
+      params.forEach((param, i) => {
+        if (i) write(", ");
+        write(param);
+      });
+      write(">");
+    }),
     identity: budget.text(formatSpecId(id)),
     members,
   };

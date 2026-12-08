@@ -58,7 +58,8 @@ contains its name and predicted address. Each attempt links to its actor
 and step and includes its execution outcome, and its hash when known. Committed
 signed attempts (deploy and call) also include their receipt. Transfer and mint
 step metadata, and the `signed-op/Permit` step metadata, contain the recipient
-address, token symbol, and display amount. The final `verify-balances` step must be `completed` for a successful run.
+address, token symbol, and display amount. The final `verify-balances` step must
+be `completed` for a successful run.
 
 Copy values from the terminal, or extract them from the report with `jq`:
 
@@ -100,8 +101,9 @@ Tests run with `pnpm test`.
 
 `pnpm test:seed:integration` requires Linux and CLI 0.49.1 or newer, with its devnode's
 runtime libraries. It seeds an isolated node and verifies the report and terminal
-output, and that the explorer decodes the signed operation. It then loses every send response: the seed observes each transaction
-without another submission, and reconciliation finds the same transactions. It closes the test node.
+output, and that the explorer decodes the signed operation. It then loses every
+send response: the seed observes each transaction without another submission, and
+reconciliation finds the same transactions. It closes the test node.
 
 ## Contracts
 
@@ -125,8 +127,9 @@ fixture README has the build steps.
 - Artifact size: 30,064 bytes.
 
 `contracts/permit_wallet.ts` is generated from the artifact. Do not edit it. To
-generate it again, run:
+generate it again, run this from the repository root:
 
 ```sh
-thruput codegen ts contracts/permit_wallet.rv32a -o contracts/permit_wallet.ts
+thruput codegen ts scripts/seed-local-node/contracts/permit_wallet.rv32a \
+  -o scripts/seed-local-node/contracts/permit_wallet.ts
 ```

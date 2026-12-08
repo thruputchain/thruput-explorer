@@ -248,7 +248,11 @@ export async function loadTransactionInput(
             }
             if (root && receipt) {
               const outcome = decoded.method.decodeReceiptOutcome(receipt);
-              view.output = formatSpecValue(outcome, budget);
+              // A return value reads by its declared type, like the arguments.
+              view.output =
+                outcome.kind === "return" && method
+                  ? `{"kind": "return", "value": ${formatArgumentValue(outcome.value, method.return_type, budget, definitions)}}`
+                  : formatSpecValue(outcome, budget);
             }
           } else view.metadata += " Unknown selector.";
         }

@@ -264,8 +264,14 @@ test("a scheduler error keeps its name, and an unfamiliar one keeps its raw JSON
       { source: "executor", code: -9, name: "validationFailure" },
     ],
     [
+      { source: "scheduler", code: 1, name: "newName" },
+      { source: "scheduler", code: 1, name: `Unsupported: ${JSON.stringify("newName")}` },
+    ],
+    [{ source: "auth", code: -3 }, { source: "auth", code: -3 }],
+    [{ source: "other", code: -4 }, { source: "other", code: -4 }],
+    [
       { source: "future", code: -1 },
-      { source: `Unsupported: ${JSON.stringify({ source: "future", code: -1 }, null, 2)}` },
+      { raw: JSON.stringify({ source: "future", code: -1 }, null, 2) },
     ],
   ] as const) {
     mockRpc(t, { getTransactionStatus: { status: "dropped", error }, getTransactionReceipt: null });

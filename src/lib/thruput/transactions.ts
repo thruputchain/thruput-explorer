@@ -282,7 +282,7 @@ function formatTransactionStatus(
 }
 
 function formatSchedulerError(error: RpcSchedulerError): SchedulerErrorView {
-  if (isUnsupportedRpcValue(error)) return { source: formatDiagnostic(error) };
+  if (isUnsupportedRpcValue(error)) return { raw: stringifyJson(error.raw) };
   const name = "name" in error && error.name ? formatDiagnostic(error.name) : undefined;
   return { source: error.source, code: error.code, ...(name ? { name } : {}) };
 }

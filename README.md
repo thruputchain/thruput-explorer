@@ -29,10 +29,10 @@ For devnet, set `THRUPUT_RPC_URL=https://rpc.thruput.network` after the network 
 With a local node running, use `pnpm seed:local` to create three users and three
 token owners, deploy three ERC20 tokens, and mint and transfer tokens between the
 accounts. It also deploys a PermitWallet and sends one signed operation, so the
-explorer has a contract and a call with generic types. The TypeScript runner checks final balances and saves addresses and
-transaction records in `.seed-local-node/`. See
-[the seed script guide](scripts/seed-local-node/README.md) for usage, configuration,
-and output details.
+explorer has a contract and a call with generic types. The TypeScript runner checks
+final balances and saves addresses and transaction records in `.seed-local-node/`.
+See [the seed script guide](scripts/seed-local-node/README.md) for usage,
+configuration, and output details.
 
 ## Configuration and deployment
 

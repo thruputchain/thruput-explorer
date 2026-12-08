@@ -299,6 +299,49 @@ test("values of a generic type use the instance's type arguments", () => {
   );
 });
 
+test("an argument that is a generic instance keeps the scope it was written in", () => {
+  const scoped = new Map([
+    ...definitions,
+    ...[
+      // Box<B> { b: B, maybe: Option<B> }; Outer<X> { inner: Box<Operation<X>> }.
+      struct(
+        "Box",
+        ["B"],
+        [
+          ["b", param("B")],
+          ["maybe", { v: ContractTypeKind.Option, option_inner: param("B") }],
+        ],
+      ),
+      struct("Outer", ["X"], [["inner", named("Box", named("Operation", param("X")))]]),
+      struct(
+        "Pair",
+        ["L", "R"],
+        [
+          ["left", param("L")],
+          ["right", param("R")],
+        ],
+      ),
+    ].map((definition) => [specIdKey(definitionId(definition)), definition] as const),
+  ]);
+  const key = new Uint8Array(32).fill(7);
+  const op = { nonce: 1n, body: key };
+  // inner.b is Operation<X> read in Outer's scope, so its body is Encoded<address>.
+  assert.equal(
+    formatSpecValue(
+      { inner: { b: op, maybe: op } },
+      undefined,
+      named("Outer", address),
+      scoped,
+    ),
+    `{"inner": {"b": {"nonce": "1", "body": "${toBase58(key)}"}, "maybe": {"nonce": "1", "body": "${toBase58(key)}"}}}`,
+  );
+  // A parameter with no argument keeps the plain form.
+  assert.equal(
+    formatSpecValue({ left: key, right: key }, undefined, named("Pair", address), scoped),
+    `{"left": "${toBase58(key)}", "right": "0x${"07".repeat(32)}"}`,
+  );
+});
+
 test("a spec schema notice names an older SDK only for an older schema", () => {
   assert.match(unsupportedSchemaNotice(1).full, /older SDK \(spec schema 1\)/);
   assert.match(unsupportedSchemaNotice(1).short, /older SDK/);

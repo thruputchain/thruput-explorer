@@ -195,20 +195,14 @@ test("direct and wrapped Counter calls decode without inventing child outcomes",
   }
 });
 
-test("a call to a contract built before SDK 0.67 says why it is not decoded", async (t) => {
+/** Load a direct `Counter.get` call to `deployed`, with an optional committed receipt. */
+async function loadCounterGet(
+  t: TestContext,
+  deployed: { contract_type: ContractType.kRv32; rv32_contract: { data: Uint8Array } },
+  returnData?: Uint8Array,
+) {
   const client = await createThruputClient({ transport: new MockTransport() });
-  // Counter built with SDK 0.60.1: spec schema 1.
-  const old = {
-    contract_type: ContractType.kRv32,
-    rv32_contract: {
-      data: new Uint8Array(
-        readFileSync(
-          new URL("../../../tests/fixtures/counter-v6.rv32a", import.meta.url),
-        ),
-      ),
-    },
-  } as const;
-  const oldHash = hashContract(old);
+  const deployedHash = hashContract(deployed);
   const tx = transaction();
   tx.invocation = {
     ...tx.invocation,
@@ -233,24 +227,52 @@ test("a call to a contract built before SDK 0.67 says why it is not decoded", as
       selection: {
         source: "explicitDeployment",
         contract: {
-          hash: oldHash,
-          size: old.rv32_contract.data.length,
+          hash: deployedHash,
+          size: deployed.rv32_contract.data.length,
           contractType: 3,
         },
       },
     }),
   );
   t.mock.method(client, "getContractArtifact", async () => ({
-    hash: oldHash,
-    contractXdr: serialize(old, codec.Contract),
+    hash: deployedHash,
+    contractXdr: serialize(deployed, codec.Contract),
   }));
-  const result = await loadTransactionInput(client, toBase58(hash));
+  const receipt = returnData && {
+    transactionHash: hash,
+    blockHeight: 4n,
+    gasUsed: 1n,
+    events: [],
+    execution: { result: "return" as const, returnData },
+  };
+  const result = await loadTransactionInput(client, toBase58(hash), receipt);
   if (result.status !== "available") assert.fail();
+  return result;
+}
+
+test("a call to a contract built before SDK 0.67 says why it is not decoded", async (t) => {
+  // Counter built with SDK 0.60.1: spec schema 1.
+  const result = await loadCounterGet(t, {
+    contract_type: ContractType.kRv32,
+    rv32_contract: {
+      data: new Uint8Array(
+        readFileSync(
+          new URL("../../../tests/fixtures/counter-v6.rv32a", import.meta.url),
+        ),
+      ),
+    },
+  });
   assert.equal(
     result.root.metadata,
     "Built with an older SDK (spec schema 1); spec not shown.",
   );
   assert.equal(result.root.method, undefined);
+});
+
+test("a root return value reads by its declared type", async (t) => {
+  // CXS writes the u64 42 as one byte.
+  const result = await loadCounterGet(t, contract, new Uint8Array([42]));
+  assert.equal(result.root.output, '{"kind": "return", "value": 42}');
 });
 
 type WalletTokens = DefaultWallet.v0_1.ExecuteArgs["calls"][number]["tokens"];
