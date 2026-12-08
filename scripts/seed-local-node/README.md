@@ -1,7 +1,7 @@
 # Seed a local Thruput node
 
-A TypeScript workflow using [`@thruputchain/testkit`](https://www.npmjs.com/package/@thruputchain/testkit)
-and the SDK's typed ERC20 bindings.
+A TypeScript workflow using [`@thruputchain/testkit`](https://www.npmjs.com/package/@thruputchain/testkit),
+the SDK's typed ERC20 bindings, and generated PermitWallet bindings.
 Each wallet is a named scenario actor with a disposable account, such as `Alice` or
 `tUSD Owner`.
 
@@ -25,7 +25,7 @@ trusted expected hash. Testkit validates it before funding or signing. Use
 
 ## Configuration
 
-Edit `config.ts` to set users, tokens, mint amounts, and transfers:
+Edit `config.ts` to set users, tokens, mint amounts, transfers, and the signed permit:
 
 ```ts
 { from: "Alice", to: "Bob", amount: "125" }
@@ -36,9 +36,12 @@ must fit each token's decimals and the sender's balance. The faucet controls
 native-token funding amounts.
 
 The default scenario funds six wallets, deploys three tokens, mints to the users,
-transfers native tokens, then transfers ERC20 tokens. It checks final balances and
-total supplies. Terminal output includes wallet and contract addresses and all 30
-transaction hashes.
+transfers native tokens, then transfers ERC20 tokens. Then Alice deploys a
+PermitWallet and signs a permit operation for 25 native tokens, and Bob sends it
+to the wallet. The wallet checks Alice's signature and returns a grant to Bob.
+The scenario does not spend the grant: testkit sends calls without forwarding a
+returned token. The scenario checks final balances and total supplies. Terminal
+output includes wallet and contract addresses and all 32 transaction hashes.
 Each token ends with Alice holding 885, Bob 1,085, and Carol 1,030.
 
 ## Output
@@ -49,19 +52,20 @@ Each run creates `.seed-local-node/run-<timestamp>-<suffix>/` with:
 - `transactions/evidence/`: owner-only signed transaction evidence saved before dispatch.
 
 The testkit report is the public record; there is no separate explorer manifest.
-`actors` maps names to wallet addresses. Deployment steps contain token names,
-symbols, decimals, and predicted contract addresses. Each attempt links to its actor
+`actors` maps names to wallet addresses. Token deployment steps contain token names,
+symbols, decimals, and predicted contract addresses. The `deploy/PermitWallet` step
+contains its name and predicted address. Each attempt links to its actor
 and step and includes its execution outcome, and its hash when known. Committed
 signed attempts (deploy and call) also include their receipt. Transfer and mint
-step metadata contains the recipient address, token symbol, and display
-amount. The final `verify-balances` step must be `completed` for a successful run.
+step metadata, and the `signed-op/Permit` step metadata, contain the recipient
+address, token symbol, and display amount. The final `verify-balances` step must be `completed` for a successful run.
 
 Copy values from the terminal, or extract them from the report with `jq`:
 
 ```sh
 report=.seed-local-node/run-REPLACE-ME/transactions/report.json
 jq -r '.actors | to_entries[] | "\(.key): \(.value)"' "$report"
-jq -r '.steps[] | select(.name | startswith("deploy/")) | .metadata | "\(.symbol): \(.address)"' "$report"
+jq -r '.steps[] | select(.name | startswith("deploy/")) | .metadata | "\(.symbol // .name): \(.address)"' "$report"
 jq -r '.attempts[] | "\(.step) (\(.outcome)): \(.transactionHash // "no hash recorded")"' "$report"
 ```
 
@@ -75,8 +79,8 @@ thruput tx show HASH --rpc-url http://127.0.0.1:9545 --json
 ```
 
 Progress is saved between steps. The script does not retry or resume. Running it
-again creates fresh accounts and contracts. The report saves all 30 transaction
-hashes: six faucet requests and 24 wallet transactions. For wallet transactions,
+again creates fresh accounts and contracts. The report saves all 32 transaction
+hashes: six faucet requests and 26 wallet transactions. For wallet transactions,
 testkit also saves signed evidence before dispatch. The run does not sign faucet
 requests, so they have only a hash. If a send response is lost, the seed observes
 the signed transaction instead of sending it again. `reconcileRun("<run>/transactions", client)`
@@ -94,10 +98,35 @@ keeps every address and hash, and reconciliation needs no keys.
 
 Tests run with `pnpm test`.
 
-`pnpm test:seed:integration` requires Linux and CLI 0.48.0 or newer, with its devnode's
+`pnpm test:seed:integration` requires Linux and CLI 0.49.1 or newer, with its devnode's
 runtime libraries. It seeds an isolated node and verifies the report and terminal
-output. It then loses every send response: the seed observes each transaction
+output, and that the explorer decodes the signed operation. It then loses every send response: the seed observes each transaction
 without another submission, and reconciliation finds the same transactions. It closes the test node.
 
-The included `contracts/erc20.rv32a` uses the Apache-2.0
-[upstream ERC20 implementation](https://github.com/thruputchain/thruput-examples/tree/8e2683d32c714f9845a516aa799b5748e3d5f0df/contracts/erc20).
+## Contracts
+
+`contracts/erc20.rv32a` is the Apache-2.0
+[upstream ERC20 implementation](https://github.com/thruputchain/thruput-examples/tree/cc222fe3d1ad38c4b1d7499dcef299269d600597/contracts/erc20),
+built with `thruput build -p erc20` (CLI 0.49.1, SDK 0.67.0,
+rustc 1.98.0-nightly f46ec5218 2026-06-30).
+
+- Artifact SHA-256: `31ff467811f7d58fe2df6c21a0ecbd42382931c3a035719c86b3f73349428f8e`.
+- Artifact size: 34,988 bytes.
+
+`contracts/permit_wallet.rv32a` is a copy of the thruput-sdk-ts integration
+fixture `tests/integration/fixtures/permit_wallet.rv32a`. It implements
+`SignedOp` 0.2: `execute_signed_op` takes `Operation<WalletRequest>` and returns
+`SignedToken<AnyOf<(DeleteAllowanceGrant, PermitGrant)>>`. Its source is
+thruput-sdk-rs at `0edde76a5ee296d7db68336a6d85e0b2c5dd3c12` (SDK 0.67.0) with the
+fixture patch from thruput-sdk-ts, built with CLI 0.49.1. The thruput-sdk-ts
+fixture README has the build steps.
+
+- Artifact SHA-256: `2f20963b5ac0e8f61874234680a893e5e9aef908cc2a5de0f90d629e8f608208`.
+- Artifact size: 30,064 bytes.
+
+`contracts/permit_wallet.ts` is generated from the artifact. Do not edit it. To
+generate it again, run:
+
+```sh
+thruput codegen ts contracts/permit_wallet.rv32a -o contracts/permit_wallet.ts
+```

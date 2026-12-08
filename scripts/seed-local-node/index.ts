@@ -11,8 +11,10 @@ import {
   localnet,
   networkHash,
   parseUnits,
+  randomNonce,
   toBase58,
   type ContractAddress,
+  type NetworkHash,
 } from "@thruputchain/client";
 import {
   createOutputDirectory,
@@ -24,7 +26,15 @@ import {
 } from "@thruputchain/testkit";
 import { ERC20, ERC20Metadata } from "@thruputchain/client/contracts";
 import { gasAmount, NATIVE_TOKEN_ADDRESS } from "@thruputchain/protocol";
-import { mintAmount, nativeTransfers, tokens, transfers, userNames } from "./config";
+import {
+  mintAmount,
+  nativeTransfers,
+  signedPermit,
+  tokens,
+  transfers,
+  userNames,
+} from "./config";
+import { PermitWallet, SignedOp, signedOperation } from "./contracts/permit_wallet";
 
 const NATIVE_TOKEN_DECIMALS = 7;
 const callGas = gasAmount(500_000n);
@@ -33,6 +43,8 @@ const deploymentGas = gasAmount(10_000_000n);
 // Storage funding is separate from gas limits.
 const storageFunding = parseUnits("2", NATIVE_TOKEN_DECIMALS);
 const wait = { timeoutMs: 30_000 };
+// A signed operation stays valid for this many blocks after the chain tip.
+const operationLifetime = 100n;
 type SeedScenario = Scenario<ReturnType<typeof localnet>>;
 type Token = (typeof tokens)[number] & { address: ContractAddress };
 
@@ -73,23 +85,23 @@ export function actorNames(users: readonly string[], symbols: readonly string[])
 }
 
 export async function seedLocalNode(rpcUrl: string, expectedNetworkHash: string, parent?: string) {
-  const cluster = localnet({
-    rpcUrl,
-    networkHash: networkHash(hashFromBase58(expectedNetworkHash)),
-  });
-  const { token } = await loadArtifacts({
+  // Testkit checks that the node serves this network before funding or signing.
+  const network = networkHash(hashFromBase58(expectedNetworkHash));
+  const cluster = localnet({ rpcUrl, networkHash: network });
+  const { token, permitWallet } = await loadArtifacts({
     token: new URL("./contracts/erc20.rv32a", import.meta.url),
+    permitWallet: new URL("./contracts/permit_wallet.rv32a", import.meta.url),
   });
   const names = actorNames(userNames, tokens.map((token) => token.symbol));
   const directory = await createOutputDirectory(parent ?? resolve(".seed-local-node"));
   const runDirectory = join(directory, "transactions");
   console.log(`Run: ${directory}`);
   // Disposable local accounts. Keys are not saved: a failed run starts again with fresh accounts.
+  const signers = Object.fromEntries(
+    names.map((name) => [name, Ed25519Signer.fromSeed(randomBytes(32))]),
+  );
   const accounts = Object.fromEntries(
-    names.map((name) => [
-      name,
-      createPubkeyAccount({ signer: Ed25519Signer.fromSeed(randomBytes(32)) }),
-    ]),
+    names.map((name) => [name, createPubkeyAccount({ signer: signers[name] })]),
   );
   try {
     const report = await withScenario(
@@ -113,9 +125,10 @@ export async function seedLocalNode(rpcUrl: string, expectedNetworkHash: string,
           for (const token of deployed) {
             await sendTransfers(scenario, token.address, token.symbol, token.decimals, transfers);
           }
+          await sendSignedPermit(scenario, network, permitWallet, signers[signedPermit.owner]);
           await scenario.run.step("verify-balances", () => checkBalances(scenario, deployed));
           console.log(
-            `\nComplete: ${names.length} wallets, ${deployed.length} tokens. Balances and supplies verified.`,
+            `\nComplete: ${names.length} wallets, ${deployed.length} tokens, 1 signed operation. Balances and supplies verified.`,
           );
           return scenario.run.report();
         } finally {
@@ -240,6 +253,63 @@ async function sendTransfers(
   }
 }
 
+/** Deploy the owner's PermitWallet, then send one operation that the owner signs. */
+async function sendSignedPermit(
+  scenario: SeedScenario,
+  network: NetworkHash,
+  artifact: ScenarioArtifact,
+  signer: Ed25519Signer,
+) {
+  const owner = scenario.actor(signedPermit.owner);
+  const spender = scenario.actor(signedPermit.spender);
+  const deployment = artifact.prepare(owner.account.address);
+  await scenario.run.step(
+    "deploy/PermitWallet",
+    () =>
+      owner.deploy(deployment, {
+        gasLimit: deploymentGas,
+        amount: storageFunding,
+        wait,
+        // The wallet accepts operations signed by this Ed25519 key.
+        initializer: PermitWallet.v0_4.initialize.call({
+          address: deployment.address,
+          gasLimit: callGas,
+          args: { administrator: owner.account.address, owner: signer.publicKey.ed25519 },
+        }),
+      }),
+    { metadata: { name: "PermitWallet", address: toBase58(deployment.address) } },
+  );
+  const { amount } = signedPermit;
+  await scenario.run.step(
+    "signed-op/Permit",
+    async () => {
+      const { blockHeight } = await scenario.client.getChainTip();
+      // The owner signs off chain; the spender pays for the transaction.
+      const args = await signedOperation.sign(signer, {
+        network,
+        verifyingContract: deployment.address,
+        blockExpiryHeight: blockHeight + operationLifetime,
+        nonce: randomNonce(),
+        body: {
+          case: "Permit",
+          value: [
+            {
+              token: NATIVE_TOKEN_ADDRESS,
+              spender: spender.account.address,
+              amount: parseUnits(amount, NATIVE_TOKEN_DECIMALS),
+            },
+          ],
+        },
+      });
+      return spender.call(
+        [SignedOp.v0_2.executeSignedOp.call({ address: deployment.address, gasLimit: callGas, args })],
+        { gasLimit: walletGas, wait },
+      );
+    },
+    { metadata: { recipient: toBase58(spender.account.address), token: "native", amount } },
+  );
+}
+
 // Expectations come from configuration, independently of transaction results.
 export function expectedBalances(decimals: number) {
   const balances = Object.fromEntries(
@@ -279,7 +349,7 @@ function printSummary(report: RunReport, directory: string) {
   console.log(`\nReport: ${join(directory, "report.json")}`);
   console.log("\nContracts (predicted addresses; check deployment outcomes):");
   for (const step of report.steps.filter((step) => step.name.startsWith("deploy/"))) {
-    console.log(`${step.metadata?.symbol}: ${step.metadata?.address}`);
+    console.log(`${step.metadata?.symbol ?? step.metadata?.name}: ${step.metadata?.address}`);
   }
   console.log("\nTransactions:");
   for (const attempt of report.attempts) {
