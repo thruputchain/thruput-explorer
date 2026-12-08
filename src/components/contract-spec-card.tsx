@@ -93,7 +93,9 @@ export function ContractSpecCard({ data }: { data: ContractSpecView }) {
                 <Definitions title="Types" definitions={data.types} />
               </>
             ) : (
-              <p>{labels[data.metadata]}</p>
+              <p className="text-pretty">
+                {data.schemaNotice ?? labels[data.metadata]}
+              </p>
             )}
             <InspectionDetails title="Technical details">
               <dl>

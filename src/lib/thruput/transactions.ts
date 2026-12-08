@@ -3,7 +3,9 @@ import {
   toBase58,
   toHex0x,
   isThruputError,
+  isUnsupportedRpcValue,
   type EmittedEvent,
+  type RpcSchedulerError,
   type ThruputClient,
   type TransactionReceipt,
   type TransactionFailureCause,
@@ -28,6 +30,7 @@ import {
 } from "./token-metadata";
 import type {
   EventView,
+  SchedulerErrorView,
   TransactionFailureCauseView,
   TransactionPageData,
   TransactionStatusView,
@@ -271,14 +274,17 @@ function formatTransactionStatus(
       return { status: "pending", ...recentFailure };
     return {
       status: status.status,
-      error: {
-        code: status.error.code,
-        source: formatDiagnostic(status.error.source),
-      },
+      error: formatSchedulerError(status.error),
       ...recentFailure,
     };
   }
   return status;
+}
+
+function formatSchedulerError(error: RpcSchedulerError): SchedulerErrorView {
+  if (isUnsupportedRpcValue(error)) return { source: formatDiagnostic(error) };
+  const name = "name" in error && error.name ? formatDiagnostic(error.name) : undefined;
+  return { source: error.source, code: error.code, ...(name ? { name } : {}) };
 }
 
 function formatDiagnostic(value: string | { raw: unknown }) {

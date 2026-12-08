@@ -109,3 +109,30 @@ test("transaction events identify current spec even when input is unavailable", 
   await page.getByText("Raw event", { exact: true }).click();
   await expect(page.getByLabel("Event topics")).toContainText("2a");
 });
+
+test("a SignedOp 0.2 wallet shows generic types, an Encoded body and an AnyOf grant", async ({ page }) => {
+  await page.goto(`/address/${identifier(0xc6)}`);
+  await page.getByRole("tab", { name: "Contract spec", exact: true }).click();
+  const signedOp = page.getByRole("row").filter({
+    has: page.getByRole("cell", { name: "execute_signed_op", exact: true }),
+  });
+  await expect(
+    signedOp.getByRole("cell", { name: "op: Operation<WalletRequest>, signature: [u8; 64]", exact: true }),
+  ).toBeVisible();
+  await expect(
+    signedOp.getByRole("cell", { name: "SignedToken<AnyOf<(DeleteAllowanceGrant, PermitGrant)>>", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Operation<T>", exact: true })).toBeVisible();
+  await expect(page.getByText("body: Encoded<T>", { exact: true })).toBeVisible();
+});
+
+test("a contract built before SDK 0.67 shows an older SDK message", async ({ page }) => {
+  await page.goto(`/address/${identifier(0xc7)}`);
+  await page.getByRole("tab", { name: "Contract spec", exact: true }).click();
+  await expect(
+    page.getByText(
+      "This contract was built with an older SDK (spec schema 1). Rebuild it with SDK 0.67 or newer to show its spec.",
+      { exact: true },
+    ),
+  ).toBeVisible();
+});

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 import { readFileSync } from "node:fs";
 import {
   MockTransport,
@@ -12,29 +12,38 @@ import { loadContractSpec } from "./contract-spec";
 
 const address = new Uint8Array(32).fill(7);
 
-// Counter built by the released Rust v6 writer; tests consume its complete envelope.
-const artifact = new Uint8Array(
-  readFileSync(
-    new URL("../../../tests/fixtures/counter-v6.rv32a", import.meta.url),
-  ),
-);
-const contract = {
-  contract_type: ContractType.kRv32,
-  rv32_contract: { data: artifact },
-} as const;
-const contractHash = hashContract(contract);
+const rv32 = (path: string) => {
+  const data = new Uint8Array(readFileSync(new URL(path, import.meta.url)));
+  const contract = {
+    contract_type: ContractType.kRv32,
+    rv32_contract: { data },
+  } as const;
+  return { data, contract, hash: hashContract(contract) };
+};
 
-test("current-spec previews preserve event identity and expose malformed matches", async (t) => {
-  const client = await createThruputClient({ transport: new MockTransport() });
+// Counter built by the released v7 writer (spec schema 2); tests consume its complete envelope.
+const counter = rv32("../../../tests/fixtures/counter-v7.rv32a");
+
+/** Serve an RV32 artifact as the contract deployed at `address`. */
+function mockDeployment(
+  t: TestContext,
+  client: Awaited<ReturnType<typeof createThruputClient>>,
+  { data, contract, hash }: ReturnType<typeof rv32>,
+) {
   t.mock.method(client, "getContractDeployment", async () => ({
     address,
     stateBlockHeight: 42n,
-    deployment: { hash: contractHash, size: artifact.length, contractType: 3 },
+    deployment: { hash, size: data.length, contractType: 3 },
   }));
   t.mock.method(client, "getContractArtifact", async () => ({
-    hash: contractHash,
+    hash,
     contractXdr: serialize(contract, codec.Contract),
   }));
+}
+
+test("current-spec previews preserve event identity and expose malformed matches", async (t) => {
+  const client = await createThruputClient({ transport: new MockTransport() });
+  mockDeployment(t, client, counter);
   const signature = new Uint8Array(
     Buffer.from(
       "f0c8fa264c489d9d6bc8796daa7d6ab408d76b37ef41b6d6d951e20f63d10f52",
@@ -91,7 +100,7 @@ test("current-spec previews preserve event identity and expose malformed matches
   ]);
   assert.equal(result.eventPreviews.length, 2);
   for (const preview of result.eventPreviews) {
-    assert.equal(preview.hash, toBase58(contractHash));
+    assert.equal(preview.hash, toBase58(counter.hash));
     assert.equal(preview.stateBlockHeight, "42");
   }
   assert.equal(result.eventPreviews[0].status, "decoded");
@@ -117,4 +126,54 @@ test("unavailable artifact does not become an absent deployment", async (t) => {
   }));
   const result = await loadContractSpec(client, toBase58(address));
   assert.equal(result.status, "unavailable");
+});
+
+test("a SignedOp 0.2 wallet shows its generic types, Encoded body and AnyOf grant", async (t) => {
+  const client = await createThruputClient({ transport: new MockTransport() });
+  // The PermitWallet that the local seed deploys (SDK 0.67.0).
+  mockDeployment(
+    t,
+    client,
+    rv32("../../../scripts/seed-local-node/contracts/permit_wallet.rv32a"),
+  );
+  const result = await loadContractSpec(client, toBase58(address));
+  if (result.status !== "available") assert.fail("Expected metadata");
+  assert.equal(result.metadata, "spec");
+  assert.deepEqual(result.interfaces, ["PermitWallet@0.4.0", "SignedOp@0.2.0"]);
+  const signedOp = result.methods.find(
+    (method) => method.name === "execute_signed_op",
+  );
+  assert.equal(
+    signedOp?.parameters,
+    "op: Operation<WalletRequest>, signature: [u8; 64]",
+  );
+  assert.equal(
+    signedOp?.returns,
+    "SignedToken<AnyOf<(DeleteAllowanceGrant, PermitGrant)>>",
+  );
+  const operation = result.types.find((type) => type.name === "Operation<T>");
+  assert.deepEqual(operation?.members, [
+    "block_expiry_height: i64",
+    "nonce: u64",
+    "body: Encoded<T>",
+  ]);
+  assert.ok(
+    result.types.some((type) =>
+      type.members.includes("grant: SignedToken<PermitGrant>"),
+    ),
+  );
+});
+
+test("a contract built before SDK 0.67 says so instead of failing", async (t) => {
+  const client = await createThruputClient({ transport: new MockTransport() });
+  // Counter built with SDK 0.60.1: spec schema 1.
+  mockDeployment(t, client, rv32("../../../tests/fixtures/counter-v6.rv32a"));
+  const result = await loadContractSpec(client, toBase58(address));
+  if (result.status !== "available") assert.fail("Expected metadata");
+  assert.equal(result.metadata, "unsupportedSchema");
+  assert.equal(
+    result.schemaNotice,
+    "This contract was built with an older SDK (spec schema 1). Rebuild it with SDK 0.67 or newer to show its spec.",
+  );
+  assert.deepEqual(result.methods, []);
 });

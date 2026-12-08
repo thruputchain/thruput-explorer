@@ -2,14 +2,23 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { toBase58 } from "@thruputchain/client";
 import {
+  ContractTypeDefKind,
   ContractTypeKind,
+  ContractUnionCaseKind,
+  specIdKey,
+  type ContractSpecId,
   type ContractType,
+  type ContractTypeDef,
 } from "@thruputchain/client/contract";
+import { contractSpecString as s } from "@thruputchain/contract-spec";
 import {
+  definitionId,
   formatArgumentValue,
   formatContractType,
+  formatDefinition,
   formatSpecValue,
   formatFields,
+  unsupportedSchemaNotice,
 } from "./spec-format";
 import { DisplayBudget, PAGE_BYTES, VALUE_BYTES } from "./display-budget";
 
@@ -103,4 +112,196 @@ test("nested type labels retain bounds without unbounded expansion", () => {
   for (let i = 0; i < 40; i++)
     type = { v: ContractTypeKind.Option, option_inner: type };
   assert.ok(formatContractType(type).includes("…"));
+});
+
+const id = (declared: string): ContractSpecId => ({
+  crate_name: s("demo"),
+  major: s("1"),
+  module_path: s("demo"),
+  declared: s(declared),
+});
+const named = (declared: string, ...args: ContractType[]): ContractType => ({
+  v: ContractTypeKind.Named,
+  named: { name: id(declared), args },
+});
+const param = (name: string): ContractType => ({
+  v: ContractTypeKind.TypeParam,
+  type_param: s(name),
+});
+const address: ContractType = { v: ContractTypeKind.Address };
+const opaque: ContractType = { v: ContractTypeKind.Opaque };
+const encoded = (inner: ContractType): ContractType => ({
+  v: ContractTypeKind.Encoded,
+  encoded_inner: inner,
+});
+const struct = (
+  declared: string,
+  typeParams: string[],
+  fields: [string, ContractType][],
+): ContractTypeDef => ({
+  v: ContractTypeDefKind.TypeDefStruct,
+  struct_def: {
+    name: id(declared),
+    type_params: typeParams.map(s),
+    fields: fields.map(([name, ty]) => ({ name: s(name), ty })),
+  },
+});
+
+// Operation<T> { nonce: u64, body: Encoded<T> }; Signed<U> { signer: U, op: Operation<U> };
+// Either<T> = Left(T) | Right(Vector<T>).
+const definitions = new Map(
+  [
+    struct(
+      "Operation",
+      ["T"],
+      [
+        ["nonce", { v: ContractTypeKind.U64 }],
+        ["body", encoded(param("T"))],
+      ],
+    ),
+    struct(
+      "Signed",
+      ["U"],
+      [
+        ["signer", param("U")],
+        ["op", named("Operation", param("U"))],
+      ],
+    ),
+    {
+      v: ContractTypeDefKind.TypeDefUnion,
+      union_def: {
+        name: id("Either"),
+        type_params: [s("T")],
+        cases: [
+          {
+            name: s("Left"),
+            discriminant: 0n,
+            case_type: {
+              v: ContractUnionCaseKind.UnionCaseTuple,
+              tuple: [param("T")],
+            },
+          },
+          {
+            name: s("Right"),
+            discriminant: 1n,
+            case_type: {
+              v: ContractUnionCaseKind.UnionCaseStruct,
+              struct_fields: [
+                {
+                  name: s("all"),
+                  ty: {
+                    v: ContractTypeKind.Vector,
+                    vector: { element: param("T"), max_len: 4n },
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    } satisfies ContractTypeDef,
+  ].map((definition) => [specIdKey(definitionId(definition)), definition]),
+);
+
+test("generic, encoded, opaque and AnyOf types read the way thruput inspect writes them", () => {
+  assert.equal(
+    formatContractType(named("Operation", named("WalletRequest"))),
+    "Operation<WalletRequest>",
+  );
+  assert.equal(
+    formatContractType(named("Pair", address, param("T"))),
+    "Pair<address, T>",
+  );
+  assert.equal(formatContractType(encoded(param("T"))), "Encoded<T>");
+  assert.equal(formatContractType(encoded(opaque)), "Encoded<Opaque>");
+  assert.equal(
+    formatContractType({
+      v: ContractTypeKind.SignedToken,
+      signed_token_payload: {
+        v: ContractTypeKind.AnyOf,
+        any_of: [named("DeleteAllowanceGrant"), named("PermitGrant")],
+      },
+    }),
+    "SignedToken<AnyOf<(DeleteAllowanceGrant, PermitGrant)>>",
+  );
+  assert.equal(
+    formatContractType({
+      v: ContractTypeKind.SignedToken,
+      signed_token_payload: opaque,
+    }),
+    "SignedToken<Opaque>",
+  );
+});
+
+test("a generic definition shows its type parameters", () => {
+  const operation = formatDefinition(
+    definitions.get(specIdKey(id("Operation")))!,
+  );
+  assert.equal(operation.name, "Operation<T>");
+  assert.equal(operation.identity, "demo::Operation (demo@1)");
+  assert.deepEqual(operation.members, ["nonce: u64", "body: Encoded<T>"]);
+  assert.deepEqual(
+    formatDefinition(definitions.get(specIdKey(id("Either")))!).members,
+    ["Left(T) = 0", "Right { all: Vector<T, 4> } = 1"],
+  );
+});
+
+test("values of a generic type use the instance's type arguments", () => {
+  const signer = new Uint8Array(32).fill(7);
+  const body = new Uint8Array(32).fill(8);
+  // Signed<address> passes its argument on to Operation<U>, so body is Encoded<address>.
+  assert.equal(
+    formatSpecValue(
+      { signer, op: { nonce: 9n, body } },
+      undefined,
+      named("Signed", address),
+      definitions,
+    ),
+    `{"signer": "${toBase58(signer)}", "op": {"nonce": "9", "body": "${toBase58(body)}"}}`,
+  );
+  // An Encoded<Opaque> value is bytes.
+  assert.equal(
+    formatSpecValue(
+      { nonce: 1n, body: new Uint8Array([0xab, 0xcd]) },
+      undefined,
+      named("Operation", opaque),
+      definitions,
+    ),
+    '{"nonce": "1", "body": "0xabcd"}',
+  );
+  assert.equal(
+    formatSpecValue(
+      { case: "Left", value: [signer] },
+      undefined,
+      named("Either", address),
+      definitions,
+    ),
+    `{"case": "Left", "value": ["${toBase58(signer)}"]}`,
+  );
+  assert.equal(
+    formatSpecValue(
+      { case: "Right", value: { all: [signer] } },
+      undefined,
+      named("Either", address),
+      definitions,
+    ),
+    `{"case": "Right", "value": {"all": ["${toBase58(signer)}"]}}`,
+  );
+  // Without an argument, a type parameter's value keeps its plain form.
+  assert.equal(
+    formatSpecValue(
+      { case: "Left", value: [signer] },
+      undefined,
+      named("Either"),
+      definitions,
+    ),
+    `{"case": "Left", "value": ["0x${"07".repeat(32)}"]}`,
+  );
+});
+
+test("a spec schema notice names an older SDK only for an older schema", () => {
+  assert.match(unsupportedSchemaNotice(1).full, /older SDK \(spec schema 1\)/);
+  assert.match(unsupportedSchemaNotice(1).short, /older SDK/);
+  assert.doesNotMatch(unsupportedSchemaNotice(3).full, /older SDK/);
+  assert.match(unsupportedSchemaNotice(3).full, /spec schema 3/);
 });

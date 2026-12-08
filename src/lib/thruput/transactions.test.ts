@@ -257,6 +257,23 @@ for (const status of ["retry", "dropped"] as const) {
   });
 }
 
+test("a scheduler error keeps its name, and an unfamiliar one keeps its raw JSON", async (t) => {
+  for (const [error, expected] of [
+    [
+      { source: "executor", code: -9, name: "validationFailure" },
+      { source: "executor", code: -9, name: "validationFailure" },
+    ],
+    [
+      { source: "future", code: -1 },
+      { source: `Unsupported: ${JSON.stringify({ source: "future", code: -1 }, null, 2)}` },
+    ],
+  ] as const) {
+    mockRpc(t, { getTransactionStatus: { status: "dropped", error }, getTransactionReceipt: null });
+    const result = await loadTransactionPageData(hash);
+    assert.deepEqual(result.status, { status: "dropped", error: expected });
+  }
+});
+
 for (const cause of [{ kind: "contractRejected", contractIndex: 1, code: "memoryTooLarge" }, { kind: "other" }]) {
   test(`recent failure retains ${cause.kind} rather than inventing a storage conflict`, async (t) => {
     mockRpc(t, { getTransactionStatus: { status: "recentFailure", attemptBlockHeight: height, cause }, getTransactionReceipt: null });

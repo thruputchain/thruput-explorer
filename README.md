@@ -20,7 +20,7 @@ pnpm dev
 
 Open <http://localhost:3000>. Set `THRUPUT_RPC_URL` in `.env.local` to select a node; the default is `http://localhost:9545`. Restart the server after changing it. This replaces the old `GROUNDHOG_RPC_URL` setting; update existing deployment variables when upgrading.
 
-The explorer uses client **0.30.0** and protocol **0.21.0**. It targets CLI/gateway **0.48.0**, public node **0.1.37**, and RPC wire **14.7.0**. The client reads wallet calls, minted auth tokens, and forwarded tokens in the form that node 0.1.37 uses. For local use, start `thruput node --hog-devnode-version 0.1.37` with CLI 0.48.0 or newer in another terminal. The client checks the wire version and advertised methods when connecting. Block queries require a complete `block-query-v1` index; genesis metadata is outside coverage.
+The explorer uses client **0.31.0** and protocol **0.22.0**. It targets CLI/gateway **0.49.1**, node **0.1.38-rc.2**, and RPC wire **14.8.0**. The client reads contract spec schema 2, which SDK 0.67.0 and newer write, with generic types such as `Operation<WalletRequest>`. For a contract built with an older SDK, the explorer shows a message instead of the spec. The client reads wallet calls, minted auth tokens, and forwarded tokens in the form that node 0.1.38-rc.2 uses. For local use, start `thruput node --hog-devnode-version 0.1.38-rc.2` with CLI 0.49.1 or newer in another terminal. The client checks the wire version and advertised methods when connecting. Block queries require a complete `block-query-v1` index; genesis metadata is outside coverage.
 
 For devnet, set `THRUPUT_RPC_URL=https://rpc.thruput.network` after the network provides the target RPC methods. Contract discovery and retained-input reads require the matching gateway and runtime; verify `getVersionInfo` before rollout.
 
@@ -28,7 +28,8 @@ For devnet, set `THRUPUT_RPC_URL=https://rpc.thruput.network` after the network 
 
 With a local node running, use `pnpm seed:local` to create three users and three
 token owners, deploy three ERC20 tokens, and mint and transfer tokens between the
-accounts. The TypeScript runner checks final balances and saves addresses and
+accounts. It also deploys a PermitWallet and sends one signed operation, so the
+explorer has a contract and a call with generic types. The TypeScript runner checks final balances and saves addresses and
 transaction records in `.seed-local-node/`. See
 [the seed script guide](scripts/seed-local-node/README.md) for usage, configuration,
 and output details.

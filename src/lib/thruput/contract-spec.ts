@@ -28,6 +28,7 @@ import {
   formatContractType,
   formatArgumentValue,
   formatFields,
+  unsupportedSchemaNotice,
   type SpecArgumentView,
   type SpecDefinitionView,
 } from "./spec-format";
@@ -64,6 +65,8 @@ export type ContractSpecView =
         | "unsupportedSchema"
         | "unsupportedContract"
         | "spec";
+      /** Why the spec is not shown, for a spec with another schema version. */
+      schemaNotice?: string;
       interfaces: string[];
       name?: string;
       errors: SpecDefinitionView[];
@@ -189,7 +192,7 @@ export async function loadContractSpec(
         }
         const key =
           error.ty.v === ContractTypeKind.Named
-            ? specIdKey(error.ty.named)
+            ? specIdKey(error.ty.named.name)
             : formatContractType(error.ty, 0, budget);
         errorTypes.set(key, error.ty);
       }
@@ -205,6 +208,10 @@ export async function loadContractSpec(
         selection?.source === "networkDefault" ||
         effective?.nativeInterface?.name === "DefaultWallet",
       metadata: effective?.nativeInterface ? "nativeInterface" : metadata.kind,
+      schemaNotice:
+        metadata.kind === "unsupportedSchema"
+          ? unsupportedSchemaNotice(metadata.schemaVersion).full
+          : undefined,
       name:
         spec?.interfaces.length === 1
           ? budget.text(spec.interfaces[0].name)
@@ -216,7 +223,7 @@ export async function loadContractSpec(
               name: formatContractType(type, 0, budget),
               identity:
                 type.v === ContractTypeKind.Named
-                  ? budget.text(formatSpecId(type.named))
+                  ? budget.text(formatSpecId(type.named.name))
                   : formatContractType(type, 0, budget),
               members: [],
             },
