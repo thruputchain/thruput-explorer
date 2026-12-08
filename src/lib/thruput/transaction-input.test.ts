@@ -272,7 +272,8 @@ test("a call to a contract built before SDK 0.67 says why it is not decoded", as
 test("a root return value reads by its declared type", async (t) => {
   // CXS writes the u64 42 as one byte.
   const result = await loadCounterGet(t, contract, new Uint8Array([42]));
-  assert.equal(result.root.output, '{"kind": "return", "value": 42}');
+  assert.equal(result.root.output, '{"kind": "return", "value": "42"}');
+  assert.deepEqual(JSON.parse(result.root.output!), { kind: "return", value: "42" });
 });
 
 type WalletTokens = DefaultWallet.v0_1.ExecuteArgs["calls"][number]["tokens"];
