@@ -27,6 +27,15 @@ export const nativeTransfers = [
   { from: "Carol", to: "Alice", amount: "0.25" },
 ] satisfies Transfer[];
 
+// The owner deploys a PermitWallet and signs a permit operation off chain.
+// The spender sends the signed operation to the wallet, which checks the owner's
+// signature and returns a grant: the spender may take this many native tokens.
+export const signedPermit = {
+  owner: "Alice",
+  spender: "Bob",
+  amount: "25",
+} satisfies { owner: (typeof userNames)[number]; spender: (typeof userNames)[number]; amount: string };
+
 // Run this sequence for each ERC20 token.
 // Amounts must fit every token's decimals; tYEN requires whole tokens.
 export const transfers = [

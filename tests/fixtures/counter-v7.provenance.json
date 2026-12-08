@@ -1,0 +1,12 @@
+{
+  "artifact": "counter-v7.rv32a",
+  "artifactSha256": "e75b3eb6cf59bb4891686b637d55ff9a4010a2035ad0536ff18c42db04761db5",
+  "artifactBytes": 6429,
+  "specBytes": 552,
+  "formatVersion": 7,
+  "specSchemaVersion": 2,
+  "formatFingerprint": "0x95cbfa8b3b2f37da",
+  "origin": "Counter template built with published thruput 0.49.1 (e68283df) and Rust SDK 0.67.0",
+  "releaseQualified": true,
+  "rustc": "rustc 1.98.0-nightly (f46ec5218 2026-06-30)"
+}

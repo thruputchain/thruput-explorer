@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { hashFromBase58, isThruputError, toBase58 } from "@thruputchain/client";
 import { inspectRun, reconcileRun, withLocalScenario } from "@thruputchain/testkit";
+import { loadTransactionInput } from "../../src/lib/thruput/transaction-input";
 import { seedLocalNode } from "./index";
 
 test(
@@ -39,10 +40,10 @@ test(
           // Disposable local accounts: the run saves its report, not private keys.
           assert.deepEqual(await readdir(output.directory), ["transactions"]);
           assert.equal(Object.keys(report.actors).length, 6);
-          assert.equal(report.steps.length, 31); // Includes final balance/supply verification.
+          assert.equal(report.steps.length, 33); // Includes final balance/supply verification.
           assert.ok(report.steps.every((step) => step.state === "completed"));
           assert.equal(report.steps.at(-1)?.name, "verify-balances");
-          assert.equal(report.attempts.length, 30); // Six faucet requests and 24 wallet transactions.
+          assert.equal(report.attempts.length, 32); // Six faucet requests and 26 wallet transactions.
           assert.ok(report.attempts.every((attempt) => attempt.state === "committed"));
           assert.ok(report.attempts.every((attempt) => attempt.outcome === "succeeded"));
           const transcript = logs.join("\n");
@@ -51,10 +52,11 @@ test(
             assert.ok(report.actors[attempt.actor]);
           }
           const deployments = report.steps.filter((step) => step.name.startsWith("deploy/"));
-          assert.equal(deployments.length, 3);
+          assert.equal(deployments.length, 4); // Three tokens and the PermitWallet.
           for (const step of deployments) {
             assert.equal(typeof step.metadata?.address, "string");
-            assert.ok(transcript.includes(`${step.metadata?.symbol}: ${step.metadata?.address}`));
+            const label = step.metadata?.symbol ?? step.metadata?.name;
+            assert.ok(transcript.includes(`${label}: ${step.metadata?.address}`));
             const attempt = report.attempts.find((attempt) => attempt.step === step.name)!;
             assert.equal((attempt.intent as { address: string }).address, step.metadata?.address);
           }
@@ -71,6 +73,15 @@ test(
           for (const [name, address] of Object.entries(report.actors)) {
             assert.ok(transcript.includes(`${name}: ${address}`));
           }
+          // The explorer decodes the signed operation with the wallet's generic types.
+          const signedOp = report.attempts.find((attempt) => attempt.step === "signed-op/Permit")!;
+          const input = await loadTransactionInput(node.client, signedOp.transactionHash!);
+          assert.equal(input.status, "available");
+          if (input.status !== "available") assert.fail();
+          const [call] = input.requested;
+          assert.equal(call.displayMethod, "SignedOp.execute_signed_op");
+          assert.equal(call.arguments?.[0].type, "Operation<WalletRequest>");
+          assert.match(call.arguments?.[0].value ?? "", /"body": \{"case": "Permit", "value": \[\{"token": "\w+", "spender": "\w+", "amount": "250000000"\}\]\}/);
 
           // Forward every wallet transaction, then drop its response.
           let sends = 0;
@@ -111,7 +122,7 @@ test(
             assert.ok(lost.attempts.every((attempt) => attempt.outcome === "succeeded"));
             // One send per signed transaction; faucet requests are not signed.
             const signed = lost.attempts.filter((attempt) => attempt.operation !== "fund");
-            assert.equal(signed.length, 24);
+            assert.equal(signed.length, 26);
             assert.equal(sends, signed.length);
             const reconciled = await reconcileRun(lostPath, node.client);
             // Faucet hashes and signed transactions are observed; nothing is sent again.

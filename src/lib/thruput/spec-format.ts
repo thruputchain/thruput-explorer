@@ -30,9 +30,19 @@ function writeType(
     return;
   }
   const inner = (value: ContractType) => writeType(value, write, depth + 1);
+  const list = (values: readonly ContractType[]) =>
+    values.forEach((value, i) => {
+      if (i) write(", ");
+      inner(value);
+    });
   switch (type.v) {
     case ContractTypeKind.Named:
-      write(type.named.declared);
+      write(type.named.name.declared);
+      if (type.named.args.length) {
+        write("<");
+        list(type.named.args);
+        write(">");
+      }
       break;
     case ContractTypeKind.Option:
       write("Option<");
@@ -51,18 +61,29 @@ function writeType(
       break;
     case ContractTypeKind.Tuple:
       write("(");
-      type.tuple.forEach((ty, i) => {
-        if (i) write(", ");
-        inner(ty);
-      });
+      list(type.tuple);
       write(")");
       break;
     case ContractTypeKind.SignedToken:
       write("SignedToken<");
-      if (type.signed_token_preimage.preimage_type)
-        inner(type.signed_token_preimage.preimage_type);
-      else write("unknown");
+      inner(type.signed_token_payload);
       write(">");
+      break;
+    case ContractTypeKind.Encoded:
+      write("Encoded<");
+      inner(type.encoded_inner);
+      write(">");
+      break;
+    case ContractTypeKind.Opaque:
+      write("Opaque");
+      break;
+    case ContractTypeKind.AnyOf:
+      write("AnyOf<(");
+      list(type.any_of);
+      write(")>");
+      break;
+    case ContractTypeKind.TypeParam:
+      write(type.type_param);
       break;
     default:
       write(ContractTypeKind[type.v]?.toLowerCase() ?? `Unknown(${type.v})`);
@@ -83,6 +104,17 @@ export function definitionId(definition: ContractTypeDef): ContractSpecId {
       return definition.enum_def.name;
     case ContractTypeDefKind.TypeDefUnion:
       return definition.union_def.name;
+  }
+}
+
+function typeParams(definition: ContractTypeDef): readonly string[] {
+  switch (definition.v) {
+    case ContractTypeDefKind.TypeDefStruct:
+      return definition.struct_def.type_params;
+    case ContractTypeDefKind.TypeDefUnion:
+      return definition.union_def.type_params;
+    default:
+      return [];
   }
 }
 
@@ -136,11 +168,61 @@ export function formatDefinition(
         }),
       );
   }
+  const params = typeParams(definition);
   return {
-    name: budget.text(id.declared),
+    name: budget.format((write) => {
+      write(id.declared);
+      if (!params.length) return;
+      write("<");
+      params.forEach((param, i) => {
+        if (i) write(", ");
+        write(param);
+      });
+      write(">");
+    }),
     identity: budget.text(formatSpecId(id)),
     members,
   };
+}
+
+/** A type parameter's argument, and the scope that the argument is read in. */
+interface TypeArgument {
+  type: ContractType;
+  scope: TypeScope;
+}
+
+/** Maps the type parameters of a generic definition to one instance's arguments. */
+type TypeScope = ReadonlyMap<string, TypeArgument>;
+
+const NO_SCOPE: TypeScope = new Map();
+
+/**
+ * An argument that is itself a type parameter takes the outer scope's
+ * argument, so a stored argument is never a parameter and scopes do not chain.
+ */
+function typeArgument(
+  type: ContractType,
+  scope: TypeScope,
+): TypeArgument | undefined {
+  return type.v === ContractTypeKind.TypeParam
+    ? scope.get(type.type_param)
+    : { type, scope };
+}
+
+/** The scope inside `definition` for an instance with `args`. */
+function instanceScope(
+  definition: ContractTypeDef,
+  args: readonly ContractType[],
+  scope: TypeScope,
+): TypeScope {
+  const params = typeParams(definition);
+  if (!params.length) return NO_SCOPE;
+  const inner = new Map<string, TypeArgument>();
+  params.forEach((param, i) => {
+    const argument = args[i] && typeArgument(args[i], scope);
+    if (argument) inner.set(param, argument);
+  });
+  return inner;
 }
 
 export interface SpecArgumentView {
@@ -180,14 +262,28 @@ export function formatSpecValue(
       for (const char of text) write(JSON.stringify(char).slice(1, -1));
       write('"');
     };
-    const visit = (item: unknown, ty?: ContractType, depth = 0): void => {
+    const visit = (
+      item: unknown,
+      type: ContractType | undefined,
+      outer: TypeScope,
+      depth: number,
+    ): void => {
       if (depth >= 64) {
         quoted(TRUNCATED);
         budget.truncated = true;
         return;
       }
+      // Read a type parameter as its argument, in the argument's own scope.
+      const argument = type && typeArgument(type, outer);
+      const ty = argument?.type;
+      const scope = argument?.scope ?? NO_SCOPE;
       if (ty?.v === ContractTypeKind.Option) {
-        visit(item, ty.option_inner, depth + 1);
+        visit(item, ty.option_inner, scope, depth + 1);
+        return;
+      }
+      // `Encoded<T>` decodes to the value of `T`, and to bytes when `T` is `Opaque`.
+      if (ty?.v === ContractTypeKind.Encoded) {
+        visit(item, ty.encoded_inner, scope, depth + 1);
         return;
       }
       if (item instanceof Uint8Array) {
@@ -212,21 +308,30 @@ export function formatSpecValue(
                 : ty?.v === ContractTypeKind.Tuple
                   ? ty.tuple[i]
                   : undefined;
-          visit(child, childType, depth + 1);
+          visit(child, childType, scope, depth + 1);
         });
         write("]");
       } else if (typeof item === "object") {
         const definition =
           ty?.v === ContractTypeKind.Named
-            ? definitions.get(specIdKey(ty.named))
+            ? definitions.get(specIdKey(ty.named.name))
             : undefined;
+        const inner =
+          definition && ty?.v === ContractTypeKind.Named
+            ? instanceScope(definition, ty.named.args, scope)
+            : NO_SCOPE;
         write("{");
         let count = 0;
         const field = (key: string, fieldType?: ContractType) => {
           if (count++) write(", ");
           quoted(key);
           write(": ");
-          visit((item as Record<string, unknown>)[key], fieldType, depth + 1);
+          visit(
+            (item as Record<string, unknown>)[key],
+            fieldType,
+            inner,
+            depth + 1,
+          );
         };
         if (definition?.v === ContractTypeDefKind.TypeDefStruct)
           for (const entry of definition.struct_def.fields)
@@ -248,6 +353,7 @@ export function formatSpecValue(
               visit(
                 (union.value as Record<string, unknown>)[entry.name],
                 entry.ty,
+                inner,
                 depth + 1,
               );
             });
@@ -257,7 +363,7 @@ export function formatSpecValue(
         write("}");
       } else write(String(item));
     };
-    visit(value, type);
+    visit(value, type, NO_SCOPE, 0);
   });
 }
 
@@ -273,4 +379,23 @@ export function formatFields(
       writeType(field.ty, write);
     }),
   );
+}
+
+/** The spec schema that the client reads. SDK 0.67 and newer write it. */
+const SPEC_SCHEMA_VERSION = 2;
+
+/** Why the explorer does not show a spec with another schema version. */
+export function unsupportedSchemaNotice(schemaVersion: number): {
+  full: string;
+  short: string;
+} {
+  return schemaVersion < SPEC_SCHEMA_VERSION
+    ? {
+        full: `This contract was built with an older SDK (spec schema ${schemaVersion}). Rebuild it with SDK 0.67 or newer to show its spec.`,
+        short: `Built with an older SDK (spec schema ${schemaVersion}); spec not shown.`,
+      }
+    : {
+        full: `This contract uses spec schema ${schemaVersion}, which this explorer does not read yet.`,
+        short: `Spec schema ${schemaVersion} is not supported; spec not shown.`,
+      };
 }

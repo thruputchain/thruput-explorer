@@ -33,6 +33,7 @@ import {
   definitionId,
   formatContractType,
   formatSpecValue,
+  unsupportedSchemaNotice,
   type SpecArgumentView,
 } from "./spec-format";
 import { DisplayBudget } from "./display-budget";
@@ -189,7 +190,10 @@ export async function loadTransactionInput(
           if (spec) view.source = "native";
           view.metadata = spec
             ? "Built-in native ABI preview; native identity does not authenticate runtime code or historical behavior."
-            : `Metadata: ${result.artifactSpec?.kind ?? "unavailable"}.`;
+            : result.artifactSpec?.kind === "unsupportedSchema"
+              ? unsupportedSchemaNotice(result.artifactSpec.schemaVersion)
+                  .short
+              : `Metadata: ${result.artifactSpec?.kind ?? "unavailable"}.`;
         } else {
           view.metadata =
             "No current deployment. A requested call may refer to a transaction-local deployment.";
@@ -244,7 +248,12 @@ export async function loadTransactionInput(
             }
             if (root && receipt) {
               const outcome = decoded.method.decodeReceiptOutcome(receipt);
-              view.output = formatSpecValue(outcome, budget);
+              // A return value reads by its declared type, like the arguments,
+              // and stays JSON: every value is quoted.
+              view.output =
+                outcome.kind === "return" && method
+                  ? `{"kind": "return", "value": ${formatSpecValue(outcome.value, budget, method.return_type, definitions)}}`
+                  : formatSpecValue(outcome, budget);
             }
           } else view.metadata += " Unknown selector.";
         }

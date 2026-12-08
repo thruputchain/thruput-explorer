@@ -12,9 +12,17 @@ import { hashContract } from "@thruputchain/client/contract";
 import { identifier, transferEvent, metadataBatchResponse } from "../../src/lib/thruput/test-fixtures";
 
 async function main() {
-  const counterArtifact = new Uint8Array(readFileSync(new URL("../fixtures/counter-v6.rv32a", import.meta.url)));
+  const counterArtifact = new Uint8Array(readFileSync(new URL("../fixtures/counter-v7.rv32a", import.meta.url)));
   const counterContract = { contract_type: ContractType.kRv32, rv32_contract: { data: counterArtifact } } as const;
   const counterHash = toBase58(hashContract(counterContract));
+  // Other deployed RV32 contracts, by address: a SignedOp 0.2 wallet, and a counter built before SDK 0.67.
+  const otherContracts = new Map([
+    [identifier(0xc6), "../../scripts/seed-local-node/contracts/permit_wallet.rv32a"],
+    [identifier(0xc7), "../fixtures/counter-v6.rv32a"],
+  ].map(([address, path]) => {
+    const contract = { contract_type: ContractType.kRv32, rv32_contract: { data: new Uint8Array(readFileSync(new URL(path, import.meta.url))) } } as const;
+    return [address, { contract, hash: toBase58(hashContract(contract)), size: contract.rv32_contract.data.length }];
+  }));
   const counterAddress = identifier(0xc1);
   const walletContract = { contract_type: ContractType.kNative, native_contract_id: HogexecPrecompiledNativeContracts.kNativeContractDefaultWallet } as const;
   const walletHash = toBase58(hashContract(walletContract));
@@ -225,10 +233,17 @@ async function main() {
           result = call ? { status: "available", transactionHash: call.hash, blockHeight: call.receipt.blockHeight, transactionXdr: call.inputXdr } : { status: "unavailable" };
           break;
         }
-        case "getContractDeployment":
-          result = { address: params.address, stateBlockHeight: "42", deployment: [counterAddress, calledAddress].includes(params.address) ? { hash: counterHash, size: counterArtifact.length, contractType: 3 } : null };
+        case "getContractDeployment": {
+          const other = otherContracts.get(params.address);
+          result = { address: params.address, stateBlockHeight: "42", deployment: other ? { hash: other.hash, size: other.size, contractType: 3 } : [counterAddress, calledAddress].includes(params.address) ? { hash: counterHash, size: counterArtifact.length, contractType: 3 } : null };
           break;
+        }
         case "getEffectiveContract": {
+          const other = otherContracts.get(params.address);
+          if (other) {
+            result = { address: params.address, context: params.context, stateBlockHeight: "42", selection: { source: "explicitDeployment", contract: { hash: other.hash, size: other.size, contractType: 3 } } };
+            break;
+          }
           const explicit = [counterAddress, calledAddress].includes(params.address);
           const nativeDefault = [identifier(0xc2), callerAddress].includes(params.address);
           const rv32Default = params.address === identifier(0xc3);
@@ -244,12 +259,16 @@ async function main() {
           };
           break;
         }
-        case "getContractArtifact":
+        case "getContractArtifact": {
           if (params.hash === identifier(0xc4)) throw new Error("Artifact unavailable");
-          result = params.hash === walletHash
+          const other = [...otherContracts.values()].find((other) => other.hash === params.hash);
+          result = other
+            ? { hash: other.hash, contractXdr: toHex0x(serialize(other.contract, codec.Contract)) }
+            : params.hash === walletHash
             ? { hash: walletHash, contractXdr: toHex0x(serialize(walletContract, codec.Contract)) }
             : { hash: counterHash, contractXdr: toHex0x(serialize(counterContract, codec.Contract)) };
           break;
+        }
         case "simulateInvocations":
           if (JSON.stringify(params).includes(identifier(0xc5))) {
             result = metadataBatchResponse(["Partial token", "PART", undefined]);

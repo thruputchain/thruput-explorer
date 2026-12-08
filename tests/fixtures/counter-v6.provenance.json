@@ -4,6 +4,7 @@
   "artifactBytes": 6433,
   "specBytes": 548,
   "formatVersion": 6,
+  "specSchemaVersion": 1,
   "formatFingerprint": "0x0e336ac8e46602e1",
   "origin": "Counter template built with published thruput 0.44.0 (bc3d36df) and Rust SDK 0.60.1",
   "releaseQualified": true,

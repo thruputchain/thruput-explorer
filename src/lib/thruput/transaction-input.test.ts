@@ -35,7 +35,7 @@ const transaction = () =>
   );
 const artifact = new Uint8Array(
   readFileSync(
-    new URL("../../../tests/fixtures/counter-v6.rv32a", import.meta.url),
+    new URL("../../../tests/fixtures/counter-v7.rv32a", import.meta.url),
   ),
 );
 const contract = {
@@ -193,6 +193,87 @@ test("direct and wrapped Counter calls decode without inventing child outcomes",
       );
     }
   }
+});
+
+/** Load a direct `Counter.get` call to `deployed`, with an optional committed receipt. */
+async function loadCounterGet(
+  t: TestContext,
+  deployed: { contract_type: ContractType.kRv32; rv32_contract: { data: Uint8Array } },
+  returnData?: Uint8Array,
+) {
+  const client = await createThruputClient({ transport: new MockTransport() });
+  const deployedHash = hashContract(deployed);
+  const tx = transaction();
+  tx.invocation = {
+    ...tx.invocation,
+    entrypoint: deriveEntrypointID("Counter", "0.1.0", "get"),
+    calldata: calldata(new Uint8Array()),
+  };
+  const bytes = serialize(tx, codec.Transaction);
+  const hash = new Uint8Array(createHash("sha256").update(bytes).digest());
+  t.mock.method(client, "getTransactionInput", async () => ({
+    status: "available",
+    transactionHash: hash,
+    blockHeight: 4n,
+    transactionXdr: bytes,
+  }));
+  t.mock.method(
+    client,
+    "getEffectiveContract",
+    async ({ address, context }: { address: Uint8Array; context: "root" }) => ({
+      address,
+      context,
+      stateBlockHeight: 5n,
+      selection: {
+        source: "explicitDeployment",
+        contract: {
+          hash: deployedHash,
+          size: deployed.rv32_contract.data.length,
+          contractType: 3,
+        },
+      },
+    }),
+  );
+  t.mock.method(client, "getContractArtifact", async () => ({
+    hash: deployedHash,
+    contractXdr: serialize(deployed, codec.Contract),
+  }));
+  const receipt = returnData && {
+    transactionHash: hash,
+    blockHeight: 4n,
+    gasUsed: 1n,
+    events: [],
+    execution: { result: "return" as const, returnData },
+  };
+  const result = await loadTransactionInput(client, toBase58(hash), receipt);
+  if (result.status !== "available") assert.fail();
+  return result;
+}
+
+test("a call to a contract built before SDK 0.67 says why it is not decoded", async (t) => {
+  // Counter built with SDK 0.60.1: spec schema 1.
+  const result = await loadCounterGet(t, {
+    contract_type: ContractType.kRv32,
+    rv32_contract: {
+      data: new Uint8Array(
+        readFileSync(
+          new URL("../../../tests/fixtures/counter-v6.rv32a", import.meta.url),
+        ),
+      ),
+    },
+  });
+  assert.equal(
+    result.root.metadata,
+    "Built with an older SDK (spec schema 1); spec not shown.",
+  );
+  assert.equal(result.root.method, undefined);
+});
+
+test("a root return value reads by its declared type", async (t) => {
+  // CXS writes the u64 42 as one byte.
+  const result = await loadCounterGet(t, contract, new Uint8Array([42]));
+  assert.equal(result.root.output, '{"kind": "return", "value": "42"}');
+  assert.deepEqual(JSON.parse(result.root.output!), { kind: "return", value: "42" });
 });
 
 type WalletTokens = DefaultWallet.v0_1.ExecuteArgs["calls"][number]["tokens"];

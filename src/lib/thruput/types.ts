@@ -29,17 +29,22 @@ export type TransactionReceiptView = {
   rawJson?: string;
 };
 
+/** A scheduler error, or the raw JSON of an error this client does not know. */
+export type SchedulerErrorView =
+  | { source: string; name?: string; code: number }
+  | { raw: string };
+
 export type TransactionStatus =
   | { status: "pending"; recentFailure?: RecentFailureView }
   | { status: "committed"; height: string }
   | {
       status: "retry";
-      error: { source: string; code: number };
+      error: SchedulerErrorView;
       recentFailure?: RecentFailureView;
     }
   | {
       status: "dropped";
-      error: { source: string; code: number };
+      error: SchedulerErrorView;
       recentFailure?: RecentFailureView;
     }
   | {
