@@ -1,3 +1,4 @@
+import { MetadataInit } from "./contracts/token";
 import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -24,7 +25,7 @@ import {
   type Scenario,
   type ScenarioArtifact,
 } from "@thruputchain/testkit";
-import { ERC20, ERC20Metadata } from "@thruputchain/client/contracts";
+import { Token, TokenMint } from "@thruputchain/client/contracts";
 import { gasAmount, NATIVE_TOKEN_ADDRESS } from "@thruputchain/protocol";
 import {
   mintAmount,
@@ -46,7 +47,7 @@ const wait = { timeoutMs: 30_000 };
 // A signed operation stays valid for this many blocks after the chain tip.
 const operationLifetime = 100n;
 type SeedScenario = Scenario<ReturnType<typeof localnet>>;
-type Token = (typeof tokens)[number] & { address: ContractAddress };
+type SeedToken = (typeof tokens)[number] & { address: ContractAddress };
 
 const ownerName = (symbol: string) => `${symbol} Owner`;
 
@@ -89,7 +90,7 @@ export async function seedLocalNode(rpcUrl: string, expectedNetworkHash: string,
   const network = networkHash(hashFromBase58(expectedNetworkHash));
   const cluster = localnet({ rpcUrl, networkHash: network });
   const { token, permitWallet } = await loadArtifacts({
-    token: new URL("./contracts/erc20.rv32a", import.meta.url),
+    token: new URL("./contracts/token.rv32a", import.meta.url),
     permitWallet: new URL("./contracts/permit_wallet.rv32a", import.meta.url),
   });
   const names = actorNames(userNames, tokens.map((token) => token.symbol));
@@ -166,7 +167,7 @@ async function fundAll(scenario: SeedScenario, names: readonly string[]) {
 }
 
 async function deployTokens(scenario: SeedScenario, artifact: ScenarioArtifact) {
-  const deployed: Token[] = [];
+  const deployed: SeedToken[] = [];
   for (const token of tokens) {
     const owner = scenario.actor(ownerName(token.symbol));
     const deployment = artifact.prepare(owner.account.address);
@@ -179,7 +180,7 @@ async function deployTokens(scenario: SeedScenario, artifact: ScenarioArtifact) 
           amount: storageFunding,
           wait,
           // Deployment, storage funding, and initialization succeed or fail together.
-          initializer: ERC20Metadata.v0_1.initialize.call({
+          initializer: MetadataInit.v0_1.initialize.call({
             address: deployment.address,
             gasLimit: callGas,
             args: {
@@ -198,7 +199,7 @@ async function deployTokens(scenario: SeedScenario, artifact: ScenarioArtifact) 
   return deployed;
 }
 
-async function mintTokens(scenario: SeedScenario, deployed: Token[]) {
+async function mintTokens(scenario: SeedScenario, deployed: SeedToken[]) {
   for (const { symbol, decimals, address } of deployed) {
     for (const name of userNames) {
       const receiver = scenario.actor(name).account.address;
@@ -208,7 +209,7 @@ async function mintTokens(scenario: SeedScenario, deployed: Token[]) {
         () =>
           scenario.actor(ownerName(symbol)).call(
             [
-              ERC20.v0_1.mint.call({
+              TokenMint.v0_1.mint.call({
                 address,
                 gasLimit: callGas,
                 // Convert display units to bigint base units without floating-point arithmetic.
@@ -238,7 +239,7 @@ async function sendTransfers(
       () =>
         scenario.actor(transfer.from).call(
           [
-            ERC20.v0_1.transfer.call({
+            Token.v0_1.transfer.call({
               address,
               gasLimit: callGas,
               args: { receiver, amount: parseUnits(transfer.amount, decimals) },
@@ -323,13 +324,13 @@ export function expectedBalances(decimals: number) {
   return balances;
 }
 
-async function checkBalances(scenario: SeedScenario, deployed: Token[]) {
+async function checkBalances(scenario: SeedScenario, deployed: SeedToken[]) {
   for (const { symbol, decimals, address } of deployed) {
     const expected = expectedBalances(decimals);
     // Testkit carries confirmed heights from all actors into these reads.
     for (const name of userNames) {
       const { value } = await scenario.view(
-        ERC20.v0_1.getBalanceOf.viewRequest({
+        Token.v0_1.getBalanceOf.viewRequest({
           address,
           args: { addr: scenario.actor(name).account.address },
         }),
@@ -338,7 +339,7 @@ async function checkBalances(scenario: SeedScenario, deployed: Token[]) {
         throw new Error(`${name} ${symbol}: expected ${expected[name]} base units, got ${value}`);
       }
     }
-    const supply = await scenario.view(ERC20.v0_1.totalSupply.viewRequest({ address }));
+    const supply = await scenario.view(Token.v0_1.totalSupply.viewRequest({ address }));
     const expectedSupply = parseUnits(mintAmount, decimals) * BigInt(userNames.length);
     if (supply.value !== expectedSupply)
       throw new Error(`${symbol} supply: expected ${expectedSupply}, got ${supply.value}`);

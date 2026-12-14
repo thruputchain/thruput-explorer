@@ -160,7 +160,7 @@ test("core events load without metadata; enrichment queries each unique contract
     getTransactionReceipt: receipt,
     simulateInvocations: (params: { invocations: Array<{ address: string }> }) => {
       const calls = params.invocations;
-      assert.equal(calls.length, 3);
+      assert.equal(calls.length, 4);
       assert.ok(calls.every((call) => call.address === calls[0].address));
       metadataContracts.push(calls[0].address);
       return metadataBatchResponse(calls[0].address === contracts[0] ? ["First token", "ONE", 2n] : ["Second token", "TWO", 3n]);

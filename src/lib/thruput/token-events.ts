@@ -1,5 +1,5 @@
 import { formatUnits, toBase58, type EmittedEvent } from "@thruputchain/client";
-import { decodeERC20Event } from "@thruputchain/client/contracts";
+import { decodeTokenEvent as decodeStandardEvent } from "@thruputchain/client/contracts";
 
 import type { TokenMetadata } from "./token-metadata";
 import type { DecodedEventView } from "./types";
@@ -8,9 +8,9 @@ export function decodeTokenEvent(
   event: EmittedEvent,
   metadata?: TokenMetadata,
 ): DecodedEventView | undefined {
-  let decoded: ReturnType<typeof decodeERC20Event>;
+  let decoded: ReturnType<typeof decodeStandardEvent>;
   try {
-    decoded = decodeERC20Event(event);
+    decoded = decodeStandardEvent(event);
   } catch {
     return undefined;
   }

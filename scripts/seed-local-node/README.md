@@ -1,7 +1,7 @@
 # Seed a local Thruput node
 
 A TypeScript workflow using [`@thruputchain/testkit`](https://www.npmjs.com/package/@thruputchain/testkit),
-the SDK's typed ERC20 bindings, and generated PermitWallet bindings.
+the SDK's typed Token bindings, and generated PermitWallet bindings.
 Each wallet is a named scenario actor with a disposable account, such as `Alice` or
 `tUSD Owner`.
 
@@ -36,7 +36,7 @@ must fit each token's decimals and the sender's balance. The faucet controls
 native-token funding amounts.
 
 The default scenario funds six wallets, deploys three tokens, mints to the users,
-transfers native tokens, then transfers ERC20 tokens. Then Alice deploys a
+transfers native tokens, then transfers tokens. Then Alice deploys a
 PermitWallet and signs a permit operation for 25 native tokens, and Bob sends it
 to the wallet. The wallet checks Alice's signature and returns a grant to Bob.
 The scenario does not spend the grant: testkit sends calls without forwarding a
@@ -99,7 +99,7 @@ keeps every address and hash, and reconciliation needs no keys.
 
 Tests run with `pnpm test`.
 
-`pnpm test:seed:integration` requires Linux and CLI 0.49.1 or newer, with its devnode's
+`pnpm test:seed:integration` requires Linux and CLI 0.49.0 or newer, with its devnode's
 runtime libraries. It seeds an isolated node and verifies the report and terminal
 output, and that the explorer decodes the signed operation. It then loses every
 send response: the seed observes each transaction without another submission, and
@@ -107,23 +107,23 @@ reconciliation finds the same transactions. It closes the test node.
 
 ## Contracts
 
-`contracts/erc20.rv32a` is the Apache-2.0
-[upstream ERC20 implementation](https://github.com/thruputchain/thruput-examples/tree/cc222fe3d1ad38c4b1d7499dcef299269d600597/contracts/erc20),
-built with `thruput build -p erc20` (CLI 0.49.1, SDK 0.67.0,
+`contracts/token.rv32a` is the Apache-2.0
+[upstream Token implementation](https://github.com/thruputchain/thruput-examples/tree/92bdabe28c63f2660cc6ed90f9ee5b5a2ea8f8d7/contracts/token),
+built with `thruput build -p token` (CLI 0.49.0, SDK 0.67.1,
 rustc 1.98.0-nightly f46ec5218 2026-06-30).
 
-- Artifact SHA-256: `31ff467811f7d58fe2df6c21a0ecbd42382931c3a035719c86b3f73349428f8e`.
-- Artifact size: 34,988 bytes.
+- Artifact SHA-256: `ca1ecf60622dbce1f40c61d393d804608b636f06952a592fafd75f43cf2ff876`.
+- Artifact size: 35,853 bytes.
 
 `contracts/permit_wallet.rv32a` is a copy of the thruput-sdk-ts integration
 fixture `tests/integration/fixtures/permit_wallet.rv32a`. It implements
 `SignedOp` 0.2: `execute_signed_op` takes `Operation<WalletRequest>` and returns
 `SignedToken<AnyOf<(DeleteAllowanceGrant, PermitGrant)>>`. Its source is
-thruput-sdk-rs at `0edde76a5ee296d7db68336a6d85e0b2c5dd3c12` (SDK 0.67.0) with the
-fixture patch from thruput-sdk-ts, built with CLI 0.49.1. The thruput-sdk-ts
+thruput-sdk-rs at `666d90f131ceab1d57f2784a05d6b39cce2760d2` (SDK 0.67.1) with the
+fixture patch from thruput-sdk-ts, built with CLI 0.49.0. The thruput-sdk-ts
 fixture README has the build steps.
 
-- Artifact SHA-256: `2f20963b5ac0e8f61874234680a893e5e9aef908cc2a5de0f90d629e8f608208`.
+- Artifact SHA-256: `1050e4505c8032089360bb2b2418ecd48a9b62eeb4cc718851e8c9d8e641c7f9`.
 - Artifact size: 30,064 bytes.
 
 `contracts/permit_wallet.ts` is generated from the artifact. Do not edit it. To

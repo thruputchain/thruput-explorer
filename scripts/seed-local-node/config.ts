@@ -36,7 +36,7 @@ export const signedPermit = {
   amount: "25",
 } satisfies { owner: (typeof userNames)[number]; spender: (typeof userNames)[number]; amount: string };
 
-// Run this sequence for each ERC20 token.
+// Run this sequence for each token.
 // Amounts must fit every token's decimals; tYEN requires whole tokens.
 export const transfers = [
   { from: "Alice", to: "Bob", amount: "125" },

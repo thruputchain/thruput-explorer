@@ -4,7 +4,7 @@ import { test } from "node:test";
 
 import { HttpTransport, MockTransport, createThruputClient, hashFromBase58 } from "@thruputchain/client";
 import { identifier } from "./test-fixtures";
-import { ERC20Metadata } from "@thruputchain/client/contracts";
+import { InterfaceDiscovery, TokenMetadata } from "@thruputchain/client/contracts";
 import { metadataBatchResponse } from "./test-fixtures";
 
 import { loadAddressPageData } from "./addresses";
@@ -106,7 +106,7 @@ test("partial custom-token metadata preserves successful fields", async (t) => {
     name: "Thruput", symbol: undefined, decimals: undefined,
   });
   assert.equal(request.mock.callCount(), 1);
-  const calls = [ERC20Metadata.v0_1.name, ERC20Metadata.v0_1.symbol, ERC20Metadata.v0_1.decimals];
+  const calls = [InterfaceDiscovery.v0_1.supportsInterfaces, TokenMetadata.v0_1.name, TokenMetadata.v0_1.symbol, TokenMetadata.v0_1.decimals];
   const [method, params] = request.mock.calls[0].arguments;
   assert.equal(method, "simulateInvocations");
   assert.equal((params as { invocations: unknown[] }).invocations.length, calls.length);
@@ -140,6 +140,7 @@ test("invalid custom-token decimals are omitted without replacing a successful s
   const client = await createThruputClient({ transport: new MockTransport() });
   for (const decimals of [-1n, 31n]) {
     const view = t.mock.method(client, "readViews", async () => ({ stateBlockHeight: 42n, results: [
+      { kind: "return", value: [true, true] },
       { kind: "fault" }, { kind: "return", value: "LIVE" }, { kind: "return", value: decimals },
     ] }));
     assert.deepEqual(await getTokenMetadata(client, hash), {

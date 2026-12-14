@@ -1,5 +1,5 @@
 import { addressFromBase58, toBase58 } from "@thruputchain/client";
-import { thruput_erc20_if as ERC20 } from "@thruputchain/client/contracts";
+import { thruput_token_if as Token } from "@thruputchain/client/contracts";
 
 import { createExplorerThruputClient, getExplorerRpcConfig, historyPageLimit } from "./client";
 import { toRpcFailure } from "./rpc";
@@ -30,7 +30,7 @@ export async function loadLatestNativeTokenTransfers(): Promise<LatestNativeToke
   try {
     const { client } = await createExplorerThruputClient();
     const page = await client.getEvents({
-      filters: [ERC20.v0_1.events.TransferEvent.filter({ addresses: [addressFromBase58(nativeToken.address)] })],
+      filters: [Token.v0_1.events.TransferEvent.filter({ addresses: [addressFromBase58(nativeToken.address)] })],
       start: { order: "descending", anchor: { kind: "atEnd" } },
       limit: historyPageLimit(client, "events", LATEST_NATIVE_TOKEN_TRANSFER_LIMIT),
     });

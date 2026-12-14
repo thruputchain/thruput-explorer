@@ -20,7 +20,7 @@ import {
   specIdKey,
   type ContractSpec,
 } from "@thruputchain/client/contract";
-import { DefaultWalletSpec, ERC20Spec } from "@thruputchain/client/contracts";
+import { DefaultWalletSpec, TokenSpec } from "@thruputchain/client/contracts";
 import {
   ContractType,
   HogexecPrecompiledNativeContracts,
@@ -186,7 +186,7 @@ export async function loadTransactionInput(
             spec = DefaultWalletSpec;
             wallet = true;
           }
-          if (hash === tokenHash) spec = ERC20Spec;
+          if (hash === tokenHash) spec = TokenSpec;
           if (spec) view.source = "native";
           view.metadata = spec
             ? "Built-in native ABI preview; native identity does not authenticate runtime code or historical behavior."

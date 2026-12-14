@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { addressFromBase58, fromHex0x, type EmittedEvent } from "@thruputchain/client";
-import { thruput_erc20_if as ERC20, decodeERC20Event } from "@thruputchain/client/contracts";
+import { thruput_token_if as Token, decodeTokenEvent as decodeStandardEvent } from "@thruputchain/client/contracts";
 import { CxsWriter, Int128Codec } from "@thruputchain/protocol";
 
 import { identifier, transferEvent } from "./test-fixtures";
@@ -16,7 +16,7 @@ test("decodes a captured rc.16 HOG transfer with the renamed event signature", (
   const event = {
     address: addressFromBase58("11111111111111111111111111111112"),
     topics: [
-      fromHex0x("0x5229153abd7aabc422c9e2217845f087f3819787d3d72375155f4c65f2089cce"),
+      fromHex0x("0xa573b6e2ba82b03cbaa55f90736c34750bb227fd48e0380418fae66bb8830945"),
       fromHex0x("0x4b7eb6695aa1ba97fab80572dd46b8700f93ddccb37110d8b78d8afb068281c0"),
       fromHex0x("0x45e5e56dfe661e3053e7db611139b31dc613641815a93a3953a7d7f5c664f9f0"),
     ],
@@ -30,11 +30,11 @@ test("decodes a captured rc.16 HOG transfer with the renamed event signature", (
   });
 });
 
-test("shared fixture encodes a real ERC20 TransferEvent with deterministic defaults and overrides", () => {
+test("shared fixture encodes a real Token TransferEvent with deterministic defaults and overrides", () => {
   const event = transferEvent();
   assert.deepEqual(event, transferEvent());
   assert.deepEqual(event.address, addressFromBase58(identifier(0xcc)));
-  assert.deepEqual(decodeERC20Event(event), {
+  assert.deepEqual(decodeStandardEvent(event), {
     name: "TransferEvent",
     topics: { from: addressFromBase58(from), to: addressFromBase58(to) },
     fields: { amount: 15_000_000n },
@@ -42,7 +42,7 @@ test("shared fixture encodes a real ERC20 TransferEvent with deterministic defau
 
   const overridden = transferEvent({ contractAddress: to, from: to, to: from, amount: 0n });
   assert.deepEqual(overridden.address, addressFromBase58(to));
-  assert.deepEqual(decodeERC20Event(overridden), {
+  assert.deepEqual(decodeStandardEvent(overridden), {
     name: "TransferEvent",
     topics: { from: addressFromBase58(to), to: addressFromBase58(from) },
     fields: { amount: 0n },
@@ -119,20 +119,20 @@ test("rejects unknown signatures, missing topics, malformed addresses, and inval
   }
 });
 
-test("ignores a valid ERC20 AllowanceChangeEvent", () => {
+test("ignores a valid Token AllowanceChangeEvent", () => {
   const writer = new CxsWriter();
   Int128Codec.encode(writer, -123n);
   const event = transferEvent();
-  event.topics[0] = ERC20.v0_1.events.AllowanceChangeEvent.signature;
+  event.topics[0] = Token.v0_1.events.AllowanceChangeEvent.signature;
   event.data = writer.finish();
 
-  assert.equal(decodeERC20Event(event)?.name, "AllowanceChangeEvent");
+  assert.equal(decodeStandardEvent(event)?.name, "AllowanceChangeEvent");
   assert.equal(decodeTokenEvent(event), undefined);
 });
 
 test("decodes the native SDK 0.56 MintEvent without a sender topic", () => {
   const event = transferEvent({ to, amount: 12_500_000n });
-  event.topics = [ERC20.v0_1.events.MintEvent.signature, addressFromBase58(to)];
+  event.topics = [Token.v0_1.events.MintEvent.signature, addressFromBase58(to)];
   assert.deepEqual(decodeTokenEvent(event, { symbol: "TEST", decimals: 7 }), {
     kind: "token-mint", name: "Mint", to,
     rawAmount: "12500000", amount: "1.25", symbol: "TEST",

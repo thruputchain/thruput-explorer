@@ -18,8 +18,8 @@ importers:
         specifier: 5.3.0
         version: 5.3.0
       '@thruputchain/client':
-        specifier: 0.31.0
-        version: 0.31.0
+        specifier: file:vendor/client-gh-845.tgz
+        version: file:vendor/client-gh-845.tgz
       '@thruputchain/protocol':
         specifier: 0.22.0
         version: 0.22.0
@@ -64,8 +64,8 @@ importers:
         specifier: 0.22.0
         version: 0.22.0
       '@thruputchain/testkit':
-        specifier: 0.4.0
-        version: 0.4.0(@thruputchain/client@0.31.0)
+        specifier: 0.5.0
+        version: 0.5.0(@thruputchain/client@file:vendor/client-gh-845.tgz)
       '@types/node':
         specifier: ^22.20.7
         version: 22.20.7
@@ -1387,6 +1387,9 @@ packages:
   '@scure/base@2.0.0':
     resolution: {integrity: sha512-3E1kpuZginKkek01ovG8krQ0Z44E3DHPjc5S2rjJw9lZn3KSQOs8S7wqikF/AH7iRanHypj85uGyxk0XAyC37w==}
 
+  '@scure/base@2.4.0':
+    resolution: {integrity: sha512-thZ1TuJwFwBblOhgsjDKvvGirBxNp+wSvY/DR6tJBJOTDhdAAcHJ8Vbr2eFnqaxeca4+t0i9KBf+uHYGWwZORg==}
+
   '@shikijs/core@4.6.0':
     resolution: {integrity: sha512-bfd4OKgvoyXYiYmMRuleA656P4V7M/Du9lcTl38Ngm6KszMj7bq4J1IGZwSYR4c95Tv5UQALtYNWUwaI9UT3xw==}
     engines: {node: '>=20'}
@@ -1512,8 +1515,9 @@ packages:
   '@tailwindcss/postcss@4.3.5':
     resolution: {integrity: sha512-FAV37Tlx9wBiT/hkfgVD0Q6CWsP2oUX3lf28nrfjW8+ksILjnpuFulUqWDfNR4/ZiEHHDRBX8DUTzD1Rys687A==}
 
-  '@thruputchain/client@0.31.0':
-    resolution: {integrity: sha512-ANYsO5NJOUAAMrnKk6bZUgjGitz1Ll3WBlACXM48HQFJ3IU6S0ZCbzdYMVVp6wDnrKe8ksfki3qBdB/lIHYPZg==}
+  '@thruputchain/client@file:vendor/client-gh-845.tgz':
+    resolution: {integrity: sha512-Bp8a3RoWqq2rVLUQY+KWn0A2F0QZz2XIw1XVuMzm9cNTad5l1V8d86i5Oppf77qhXfM/ysHXM6MiAzljkDRpeg==, tarball: file:vendor/client-gh-845.tgz}
+    version: 0.32.0
     engines: {node: '>=22.12.0'}
 
   '@thruputchain/contract-spec@0.22.0':
@@ -1524,11 +1528,12 @@ packages:
     resolution: {integrity: sha512-bdJO+bNW1RQn/nVpIO0P3ErHCfCwb/Dn95cCA9Qp29/OkuXRnvVE2om12kvEKTFgmtG/VEJXi/Xg/Mvdy9UJQg==}
     engines: {node: '>=22.12.0'}
 
-  '@thruputchain/testkit@0.4.0':
-    resolution: {integrity: sha512-NuiLvbMmg6GxFejjfAB55m5uNzrA+roSLJ8X1FpLnU+4EAsv2NXgMhCNLuvmOHKdKtgZRX7IcadaRJhCJaKvuw==}
+  '@thruputchain/testkit@0.5.0':
+    resolution: {integrity: sha512-S5snfd8w8jO41MNOF01rkBOEKuI7OqfT5yzgONOVnO28G5PAxdBPxOi6VSm7XY4KKy8RJBd1PmHVwMH+EBQslQ==}
+    version: 0.5.0
     engines: {node: '>=22.12.0'}
     peerDependencies:
-      '@thruputchain/client': ^0.31.0
+      '@thruputchain/client': ^0.32.0
 
   '@thruputchain/xdr@0.22.0':
     resolution: {integrity: sha512-R+BMUGSlH4muAiTplpbBPMLhLmA2jBxjH5XhZqbpACUXHMduJZ5JQ8Gy+g/dXn31xQolUnZlTOp8gYiMesqAWg==}
@@ -4447,6 +4452,8 @@ snapshots:
 
   '@scure/base@2.0.0': {}
 
+  '@scure/base@2.4.0': {}
+
   '@shikijs/core@4.6.0':
     dependencies:
       '@shikijs/primitive': 4.6.0
@@ -4560,12 +4567,12 @@ snapshots:
       postcss: 8.5.32
       tailwindcss: 4.3.5
 
-  '@thruputchain/client@0.31.0':
+  '@thruputchain/client@file:vendor/client-gh-845.tgz':
     dependencies:
       '@noble/ed25519': 3.2.0
       '@noble/hashes': 2.4.0
       '@noble/post-quantum': 0.7.1
-      '@scure/base': 2.0.0
+      '@scure/base': 2.4.0
       '@thruputchain/contract-spec': 0.22.0
       '@thruputchain/protocol': 0.22.0
       '@thruputchain/xdr': 0.22.0
@@ -4581,9 +4588,9 @@ snapshots:
       '@scure/base': 2.0.0
       '@thruputchain/xdr': 0.22.0
 
-  '@thruputchain/testkit@0.4.0(@thruputchain/client@0.31.0)':
+  '@thruputchain/testkit@0.5.0(@thruputchain/client@file:vendor/client-gh-845.tgz)':
     dependencies:
-      '@thruputchain/client': 0.31.0
+      '@thruputchain/client': file:vendor/client-gh-845.tgz
 
   '@thruputchain/xdr@0.22.0': {}
 

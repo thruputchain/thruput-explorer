@@ -371,7 +371,7 @@ function TokenContractTransfersCard({
           </p>
         ) : visibleEvents.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            Transfers, mints, and burns appear here when this token emits ERC20
+            Transfers, mints, and burns appear here when this token emits Token
             Transfer events.
           </p>
         ) : (

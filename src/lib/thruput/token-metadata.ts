@@ -1,5 +1,5 @@
 import { addressFromBase58, type ThruputClient } from "@thruputchain/client";
-import { ERC20Metadata } from "@thruputchain/client/contracts";
+import { StandardToken } from "@thruputchain/client/contracts";
 
 import { NATIVE_TOKEN_ADDRESS } from "./client";
 
@@ -19,28 +19,27 @@ export function getBuiltInTokenMetadata(address: string): TokenMetadata | undefi
 }
 
 export async function getTokenMetadata(client: ThruputClient, address: string): Promise<TokenMetadata | undefined> {
-  // The native token is a precompile without ERC20Metadata entrypoints.
+  // Keep the network display unit until a native symbol is agreed.
   const builtIn = getBuiltInTokenMetadata(address);
   if (builtIn) return builtIn;
   const contract = addressFromBase58(address);
   const response = await client.readViews({ calls: [
-    ERC20Metadata.v0_1.name.viewRequest({ address: contract }),
-    ERC20Metadata.v0_1.symbol.viewRequest({ address: contract }),
-    ERC20Metadata.v0_1.decimals.viewRequest({ address: contract }),
+    StandardToken.discoveryRequest(contract),
+    StandardToken.name.viewRequest({ address: contract }),
+    StandardToken.symbol.viewRequest({ address: contract }),
+    StandardToken.decimals.viewRequest({ address: contract }),
   ] }).catch(() => undefined);
   if (!response) return undefined;
-  const [nameResult, symbolResult, decimalsResult] = response.results;
+  const [support, nameResult, symbolResult, decimalsResult] = response.results;
+  if (support.kind !== "return" || !StandardToken.isSupported(support.value)) return undefined;
   const name = nameResult.kind === "return" ? nameResult.value : undefined;
   const symbol = symbolResult.kind === "return" ? symbolResult.value : undefined;
   const decimals = decimalsResult.kind === "return" ? decimalsResult.value : undefined;
 
+  // Preserve readable labels even when the scale cannot be verified.
+  // An absent scale leaves amounts in base units.
   if (name == null && symbol == null && decimals == null) return undefined;
-
-  return {
-    name: name ?? undefined,
-    symbol: symbol ?? undefined,
-    decimals: normalizeDecimals(decimals),
-  };
+  return { name, symbol, decimals: normalizeDecimals(decimals) };
 }
 
 function normalizeDecimals(value: bigint | null | undefined) {
