@@ -1,5 +1,5 @@
 import { addressFromBase58, type ThruputClient } from "@thruputchain/client";
-import { StandardToken } from "@thruputchain/client/contracts";
+import { TokenMetadata as Metadata, tokenDiscoveryRequest } from "@thruputchain/client/contracts";
 
 import { NATIVE_TOKEN_ADDRESS } from "./client";
 
@@ -24,14 +24,14 @@ export async function getTokenMetadata(client: ThruputClient, address: string): 
   if (builtIn) return builtIn;
   const contract = addressFromBase58(address);
   const response = await client.readViews({ calls: [
-    StandardToken.discoveryRequest(contract),
-    StandardToken.name.viewRequest({ address: contract }),
-    StandardToken.symbol.viewRequest({ address: contract }),
-    StandardToken.decimals.viewRequest({ address: contract }),
+    tokenDiscoveryRequest(contract, ["Token", "TokenMetadata"]),
+    Metadata.v0_1.name.viewRequest({ address: contract }),
+    Metadata.v0_1.symbol.viewRequest({ address: contract }),
+    Metadata.v0_1.decimals.viewRequest({ address: contract }),
   ] }).catch(() => undefined);
   if (!response) return undefined;
   const [support, nameResult, symbolResult, decimalsResult] = response.results;
-  if (support.kind !== "return" || !StandardToken.isSupported(support.value)) return undefined;
+  if (support.kind !== "return" || support.value.length !== 2 || !support.value.every(Boolean)) return undefined;
   const name = nameResult.kind === "return" ? nameResult.value : undefined;
   const symbol = symbolResult.kind === "return" ? symbolResult.value : undefined;
   const decimals = decimalsResult.kind === "return" ? decimalsResult.value : undefined;

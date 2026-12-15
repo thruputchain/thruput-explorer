@@ -1516,7 +1516,7 @@ packages:
     resolution: {integrity: sha512-FAV37Tlx9wBiT/hkfgVD0Q6CWsP2oUX3lf28nrfjW8+ksILjnpuFulUqWDfNR4/ZiEHHDRBX8DUTzD1Rys687A==}
 
   '@thruputchain/client@file:vendor/client-gh-845.tgz':
-    resolution: {integrity: sha512-Bp8a3RoWqq2rVLUQY+KWn0A2F0QZz2XIw1XVuMzm9cNTad5l1V8d86i5Oppf77qhXfM/ysHXM6MiAzljkDRpeg==, tarball: file:vendor/client-gh-845.tgz}
+    resolution: {integrity: sha512-dqMmSVFKb4ImA2tK8fIEfA1OYC6p/EGA5CjlrJ4/xWW84rimA0z9Tyur0Ot0tkEGr46P+je/WypmOWEwGHIA3Q==, tarball: file:vendor/client-gh-845.tgz}
     version: 0.32.0
     engines: {node: '>=22.12.0'}
 
