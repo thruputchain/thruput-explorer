@@ -3,6 +3,7 @@ import { BoxIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { TransactionActivityRow } from "@/components/transaction-activity-row";
 import { ActivityAge } from "@/components/activity-age";
+import { RefreshButton } from "@/components/refresh-button";
 import { shortenIdentifier } from "@/lib/format";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,8 +13,9 @@ function ActivityCard({ title, children }: { title: string; children: ReactNode 
   return (
     <section aria-label={title} className="min-w-0">
       <Card className="h-full">
-        <CardHeader className="border-b">
+        <CardHeader className="flex items-center justify-between border-b">
           <CardTitle>{title}</CardTitle>
+          <RefreshButton label={`Refresh ${title.toLowerCase()}`} />
         </CardHeader>
         <CardContent>{children}</CardContent>
       </Card>
