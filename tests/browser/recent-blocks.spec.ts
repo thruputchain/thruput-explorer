@@ -65,16 +65,26 @@ for (const title of ["Recent blocks", "Recent transactions"]) {
     await page.goto("/");
     const card = page.getByRole("region", { name: title, exact: true });
     await expect(card.getByRole("listitem").first()).toBeVisible();
-    const refreshed = page.waitForRequest(
-      (request) =>
-        new URL(request.url()).pathname === "/" &&
-        request.headers().rsc === "1" &&
-        request.headers()["next-router-prefetch"] === undefined,
-    );
+    let release = () => {};
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    let refreshed = false;
+    // Hold the refresh response so the test can see the busy state.
+    await page.route((url) => url.pathname === "/", async (route) => {
+      const headers = route.request().headers();
+      if (headers.rsc === "1" && headers["next-router-prefetch"] === undefined) {
+        refreshed = true;
+        await held;
+      }
+      await route.continue();
+    });
     const button = card.getByRole("button", { name: `Refresh ${title.toLowerCase()}`, exact: true });
     await button.click();
-    await refreshed;
+    await expect(button).toBeDisabled();
+    await expect(button).toHaveAttribute("aria-busy", "true");
+    expect(refreshed).toBe(true);
+    release();
     await expect(button).toBeEnabled();
+    await expect(button).toHaveAttribute("aria-busy", "false");
     await expect(card.getByRole("listitem").first()).toBeVisible();
   });
 }
