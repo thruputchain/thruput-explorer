@@ -59,3 +59,22 @@ test("address activity and transaction heights link to their blocks", async ({
   ).toHaveAttribute("href", "/block/41");
   await expect(page.getByText("Chain tip", { exact: true })).toHaveCount(0);
 });
+
+for (const title of ["Recent blocks", "Recent transactions"]) {
+  test(`${title} refresh button fetches the latest activity`, async ({ page }) => {
+    await page.goto("/");
+    const card = page.getByRole("region", { name: title, exact: true });
+    await expect(card.getByRole("listitem").first()).toBeVisible();
+    const refreshed = page.waitForRequest(
+      (request) =>
+        new URL(request.url()).pathname === "/" &&
+        request.headers().rsc === "1" &&
+        request.headers()["next-router-prefetch"] === undefined,
+    );
+    const button = card.getByRole("button", { name: `Refresh ${title.toLowerCase()}`, exact: true });
+    await button.click();
+    await refreshed;
+    await expect(button).toBeEnabled();
+    await expect(card.getByRole("listitem").first()).toBeVisible();
+  });
+}
