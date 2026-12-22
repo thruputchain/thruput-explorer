@@ -7,6 +7,6 @@
   "specSchemaVersion": 3,
   "formatFingerprint": "0x95cbfa8b3b2f37da",
   "origin": "thruput-sdk-ts npm-v0.33.0 examples/fixtures/counter.rv32a, CLI 0.50.0-rc.1 and Rust SDK 0.68.0-rc.3",
-  "releaseQualified": true,
+  "releaseQualified": false,
   "rustc": "rustc 1.98.0-nightly (f46ec5218 2026-06-30)"
 }

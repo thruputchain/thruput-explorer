@@ -21,7 +21,6 @@ const rv32 = (path: string) => {
   return { data, contract, hash: hashContract(contract) };
 };
 
-// Counter built by the released v7 writer (spec schema 3); tests consume its complete envelope.
 const counter = rv32("../../../tests/fixtures/counter-v7.rv32a");
 
 /** Serve an RV32 artifact as the contract deployed at `address`. */
