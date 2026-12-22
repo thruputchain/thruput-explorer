@@ -27,6 +27,7 @@ import {
   formatDefinition,
   formatContractType,
   formatArgumentValue,
+  formatSpecValue,
   formatFields,
   unsupportedSchemaNotice,
   type SpecArgumentView,
@@ -152,18 +153,17 @@ export async function loadContractSpec(
               name: budget.text(definition?.name.declared ?? decoded.name),
               values: definition
                 ? [
-                    ...budget.rows(definition.topics, (field) => ({
-                      name: budget.text(field.name),
-                      type: `${formatContractType(field.ty, 0, budget)} · ${topicRepresentation(field.ty) === "hash" ? "indexed hash (original value unavailable)" : "indexed"}`,
-                      value: formatArgumentValue(
-                        decoded.topics[field.name],
-                        topicRepresentation(field.ty) === "hash"
-                          ? { v: ContractTypeKind.Bytes }
-                          : field.ty,
-                        budget,
-                        rawDefinitions,
-                      ),
-                    })),
+                    ...budget.rows(definition.topics, (field) => {
+                      const hashed = topicRepresentation(field.ty) === "hash";
+                      const value = decoded.topics[field.name];
+                      return {
+                        name: budget.text(field.name),
+                        type: `${formatContractType(field.ty, 0, budget)} · ${hashed ? "indexed hash (original value unavailable)" : "indexed"}`,
+                        value: hashed
+                          ? formatSpecValue(value, budget)
+                          : formatArgumentValue(value, field.ty, budget, rawDefinitions),
+                      };
+                    }),
                     ...budget.rows(definition.fields, (field) => ({
                       name: budget.text(field.name),
                       type: formatContractType(field.ty, 0, budget),

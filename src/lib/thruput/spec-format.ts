@@ -36,6 +36,9 @@ function writeType(
       inner(value);
     });
   switch (type.v) {
+    case ContractTypeKind.String:
+      write(type.max_len === 0xffff_ffffn ? "string" : `string (max ${type.max_len} bytes)`);
+      break;
     case ContractTypeKind.Named:
       write(type.named.name.declared);
       if (type.named.args.length) {
@@ -381,8 +384,8 @@ export function formatFields(
   );
 }
 
-/** The spec schema that the client reads. SDK 0.67 and newer write it. */
-const SPEC_SCHEMA_VERSION = 2;
+/** The spec schema that the client reads. SDK 0.68 and newer write it. */
+const SPEC_SCHEMA_VERSION = 3;
 
 /** Why the explorer does not show a spec with another schema version. */
 export function unsupportedSchemaNotice(schemaVersion: number): {
@@ -391,7 +394,7 @@ export function unsupportedSchemaNotice(schemaVersion: number): {
 } {
   return schemaVersion < SPEC_SCHEMA_VERSION
     ? {
-        full: `This contract was built with an older SDK (spec schema ${schemaVersion}). Rebuild it with SDK 0.67 or newer to show its spec.`,
+        full: `This contract was built with an older SDK (spec schema ${schemaVersion}). Rebuild it with SDK 0.68 or newer to show its spec.`,
         short: `Built with an older SDK (spec schema ${schemaVersion}); spec not shown.`,
       }
     : {

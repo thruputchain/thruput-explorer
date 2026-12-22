@@ -250,7 +250,7 @@ async function loadCounterGet(
   return result;
 }
 
-test("a call to a contract built before SDK 0.67 says why it is not decoded", async (t) => {
+test("a call to a contract built before SDK 0.68 says why it is not decoded", async (t) => {
   // Counter built with SDK 0.60.1: spec schema 1.
   const result = await loadCounterGet(t, {
     contract_type: ContractType.kRv32,

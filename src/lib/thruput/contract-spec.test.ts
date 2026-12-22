@@ -7,7 +7,7 @@ import {
   toBase58,
 } from "@thruputchain/client";
 import { hashContract } from "@thruputchain/client/contract";
-import { codec, ContractType, serialize } from "@thruputchain/protocol";
+import { codec, ContractType, CxsWriter, serialize } from "@thruputchain/protocol";
 import { loadContractSpec } from "./contract-spec";
 
 const address = new Uint8Array(32).fill(7);
@@ -21,7 +21,6 @@ const rv32 = (path: string) => {
   return { data, contract, hash: hashContract(contract) };
 };
 
-// Counter built by the released v7 writer (spec schema 2); tests consume its complete envelope.
 const counter = rv32("../../../tests/fixtures/counter-v7.rv32a");
 
 /** Serve an RV32 artifact as the contract deployed at `address`. */
@@ -109,6 +108,36 @@ test("current-spec previews preserve event identity and expose malformed matches
   assert.equal(result.eventPreviews[1].status, "invalid");
 });
 
+test("an indexed string shows its hash instead of the original text", async (t) => {
+  const client = await createThruputClient({ transport: new MockTransport() });
+  mockDeployment(t, client, rv32("../../../tests/fixtures/events.rv32a"));
+  const signature = Buffer.from(
+    "ba3dce2fe083d3e25865483c0668b7d28182a2f81516ed4092dd5209e5ed7d58",
+    "hex",
+  );
+  const hash = "00ab".repeat(16);
+  const data = new CxsWriter();
+  data.writeVarOpaque(new Uint8Array(), 0);
+  const result = await loadContractSpec(client, toBase58(address), Promise.resolve([{
+    transactionHash: address,
+    blockHeight: 40n,
+    sequenceNumber: 0,
+    event: {
+      address,
+      topics: [signature, Buffer.from(hash, "hex"), new Uint8Array(32)],
+      data: data.finish(),
+    },
+  }]));
+  if (result.status !== "available") assert.fail("Expected metadata");
+  const preview = result.eventPreviews[0];
+  if (preview?.status !== "decoded") assert.fail("Expected TaggedAction");
+  assert.deepEqual(preview.values[0], {
+    name: "category",
+    type: "string · indexed hash (original value unavailable)",
+    value: `"0x${hash}"`,
+  });
+});
+
 test("contract spec loader preserves snapshot absence", async () => {
   const client = await createThruputClient({ transport: new MockTransport() });
   assert.deepEqual(await loadContractSpec(client, toBase58(address)), {
@@ -130,7 +159,7 @@ test("unavailable artifact does not become an absent deployment", async (t) => {
 
 test("a SignedOp 0.2 wallet shows its generic types, Encoded body and AnyOf grant", async (t) => {
   const client = await createThruputClient({ transport: new MockTransport() });
-  // The PermitWallet that the local seed deploys (SDK 0.67.0).
+  // The PermitWallet that the local seed deploys (SDK 0.68.0-rc.3).
   mockDeployment(
     t,
     client,
@@ -164,7 +193,7 @@ test("a SignedOp 0.2 wallet shows its generic types, Encoded body and AnyOf gran
   );
 });
 
-test("a contract built before SDK 0.67 says so instead of failing", async (t) => {
+test("a contract built before SDK 0.68 says so instead of failing", async (t) => {
   const client = await createThruputClient({ transport: new MockTransport() });
   // Counter built with SDK 0.60.1: spec schema 1.
   mockDeployment(t, client, rv32("../../../tests/fixtures/counter-v6.rv32a"));
@@ -173,7 +202,7 @@ test("a contract built before SDK 0.67 says so instead of failing", async (t) =>
   assert.equal(result.metadata, "unsupportedSchema");
   assert.equal(
     result.schemaNotice,
-    "This contract was built with an older SDK (spec schema 1). Rebuild it with SDK 0.67 or newer to show its spec.",
+    "This contract was built with an older SDK (spec schema 1). Rebuild it with SDK 0.68 or newer to show its spec.",
   );
   assert.deepEqual(result.methods, []);
 });

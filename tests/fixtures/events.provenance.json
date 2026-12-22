@@ -1,0 +1,7 @@
+{
+  "artifact": "events.rv32a",
+  "artifactSha256": "ae9189dfe1d1ea3edb06e54e8f68bca322c5cb6ad7433a280692313560406460",
+  "artifactBytes": 8661,
+  "specSchemaVersion": 3,
+  "origin": "thruput-examples fa06c2f98dd30e222b85d3d7cb20fbc1cb11bef1, thruput build -p events, CLI 0.50.0-rc.2 and Rust SDK 0.68.0-rc.3"
+}

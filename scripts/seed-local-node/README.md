@@ -99,7 +99,7 @@ keeps every address and hash, and reconciliation needs no keys.
 
 Tests run with `pnpm test`.
 
-`pnpm test:seed:integration` requires Linux and CLI 0.49.1 or newer, with its devnode's
+`pnpm test:seed:integration` requires Linux and CLI 0.50.0-rc.2 or newer, with its devnode's
 runtime libraries. It seeds an isolated node and verifies the report and terminal
 output, and that the explorer decodes the signed operation. It then loses every
 send response: the seed observes each transaction without another submission, and
@@ -108,23 +108,23 @@ reconciliation finds the same transactions. It closes the test node.
 ## Contracts
 
 `contracts/erc20.rv32a` is the Apache-2.0
-[upstream ERC20 implementation](https://github.com/thruputchain/thruput-examples/tree/cc222fe3d1ad38c4b1d7499dcef299269d600597/contracts/erc20),
-built with `thruput build -p erc20` (CLI 0.49.1, SDK 0.67.0,
+[upstream ERC20 implementation](https://github.com/thruputchain/thruput-examples/tree/fa06c2f98dd30e222b85d3d7cb20fbc1cb11bef1/contracts/erc20),
+built with `thruput build -p erc20` (CLI 0.50.0-rc.2, SDK 0.68.0-rc.3,
 rustc 1.98.0-nightly f46ec5218 2026-06-30).
 
-- Artifact SHA-256: `31ff467811f7d58fe2df6c21a0ecbd42382931c3a035719c86b3f73349428f8e`.
-- Artifact size: 34,988 bytes.
+- Artifact SHA-256: `faa70b13f0f0c4b3045e2af37cc4338e3bc094dc6b9411f5346a75abd4b65c73`.
+- Artifact size: 35,024 bytes.
 
 `contracts/permit_wallet.rv32a` is a copy of the thruput-sdk-ts integration
 fixture `tests/integration/fixtures/permit_wallet.rv32a`. It implements
 `SignedOp` 0.2: `execute_signed_op` takes `Operation<WalletRequest>` and returns
 `SignedToken<AnyOf<(DeleteAllowanceGrant, PermitGrant)>>`. Its source is
-thruput-sdk-rs at `0edde76a5ee296d7db68336a6d85e0b2c5dd3c12` (SDK 0.67.0) with the
-fixture patch from thruput-sdk-ts, built with CLI 0.49.1. The thruput-sdk-ts
+thruput-sdk-rs at `7d72bf41ee3e0b5e9120f852323440c405950d37` (SDK 0.68.0-rc.3) with the
+fixture patch from thruput-sdk-ts, built with CLI 0.50.0-rc.1. The thruput-sdk-ts
 fixture README has the build steps.
 
-- Artifact SHA-256: `2f20963b5ac0e8f61874234680a893e5e9aef908cc2a5de0f90d629e8f608208`.
-- Artifact size: 30,064 bytes.
+- Artifact SHA-256: `778759fdd08657aba63c3b39dc862eacff584909eef9094b2860cbb1989a48d5`.
+- Artifact size: 30,072 bytes.
 
 `contracts/permit_wallet.ts` is generated from the artifact. Do not edit it. To
 generate it again, run this from the repository root:
