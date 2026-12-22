@@ -7,7 +7,7 @@ import {
   toBase58,
 } from "@thruputchain/client";
 import { hashContract } from "@thruputchain/client/contract";
-import { codec, ContractType, serialize } from "@thruputchain/protocol";
+import { codec, ContractType, CxsWriter, serialize } from "@thruputchain/protocol";
 import { loadContractSpec } from "./contract-spec";
 
 const address = new Uint8Array(32).fill(7);
@@ -107,6 +107,36 @@ test("current-spec previews preserve event identity and expose malformed matches
   if (result.eventPreviews[0].status === "decoded")
     assert.equal(result.eventPreviews[0].values[0].value, "42");
   assert.equal(result.eventPreviews[1].status, "invalid");
+});
+
+test("an indexed string shows its hash instead of the original text", async (t) => {
+  const client = await createThruputClient({ transport: new MockTransport() });
+  mockDeployment(t, client, rv32("../../../tests/fixtures/events.rv32a"));
+  const signature = Buffer.from(
+    "ba3dce2fe083d3e25865483c0668b7d28182a2f81516ed4092dd5209e5ed7d58",
+    "hex",
+  );
+  const hash = "00ab".repeat(16);
+  const data = new CxsWriter();
+  data.writeVarOpaque(new Uint8Array(), 0);
+  const result = await loadContractSpec(client, toBase58(address), Promise.resolve([{
+    transactionHash: address,
+    blockHeight: 40n,
+    sequenceNumber: 0,
+    event: {
+      address,
+      topics: [signature, Buffer.from(hash, "hex"), new Uint8Array(32)],
+      data: data.finish(),
+    },
+  }]));
+  if (result.status !== "available") assert.fail("Expected metadata");
+  const preview = result.eventPreviews[0];
+  if (preview?.status !== "decoded") assert.fail("Expected TaggedAction");
+  assert.deepEqual(preview.values[0], {
+    name: "category",
+    type: "string · indexed hash (original value unavailable)",
+    value: `"0x${hash}"`,
+  });
 });
 
 test("contract spec loader preserves snapshot absence", async () => {

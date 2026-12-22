@@ -100,6 +100,16 @@ test("argument display preserves wide integers and formats addresses consistentl
   );
 });
 
+test("string labels distinguish empty, bounded and unbounded UTF-8 strings", () => {
+  const string = (max_len: bigint): ContractType => ({ v: ContractTypeKind.String, max_len });
+  assert.equal(formatContractType(string(0n)), "string (max 0 bytes)");
+  assert.equal(formatContractType(string(0xffff_ffffn)), "string");
+  assert.equal(
+    formatContractType({ v: ContractTypeKind.Option, option_inner: string(160n) }),
+    "Option<string (max 160 bytes)>",
+  );
+});
+
 test("nested type labels retain bounds without unbounded expansion", () => {
   let type: ContractType = {
     v: ContractTypeKind.Vector,

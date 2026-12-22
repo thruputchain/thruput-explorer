@@ -36,6 +36,9 @@ function writeType(
       inner(value);
     });
   switch (type.v) {
+    case ContractTypeKind.String:
+      write(type.max_len === 0xffff_ffffn ? "string" : `string (max ${type.max_len} bytes)`);
+      break;
     case ContractTypeKind.Named:
       write(type.named.name.declared);
       if (type.named.args.length) {
