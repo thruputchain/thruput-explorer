@@ -21,7 +21,7 @@ const rv32 = (path: string) => {
   return { data, contract, hash: hashContract(contract) };
 };
 
-// Counter built by the released v7 writer (spec schema 2); tests consume its complete envelope.
+// Counter built by the released v7 writer (spec schema 3); tests consume its complete envelope.
 const counter = rv32("../../../tests/fixtures/counter-v7.rv32a");
 
 /** Serve an RV32 artifact as the contract deployed at `address`. */
@@ -130,7 +130,7 @@ test("unavailable artifact does not become an absent deployment", async (t) => {
 
 test("a SignedOp 0.2 wallet shows its generic types, Encoded body and AnyOf grant", async (t) => {
   const client = await createThruputClient({ transport: new MockTransport() });
-  // The PermitWallet that the local seed deploys (SDK 0.67.0).
+  // The PermitWallet that the local seed deploys (SDK 0.68.0-rc.3).
   mockDeployment(
     t,
     client,
@@ -164,7 +164,7 @@ test("a SignedOp 0.2 wallet shows its generic types, Encoded body and AnyOf gran
   );
 });
 
-test("a contract built before SDK 0.67 says so instead of failing", async (t) => {
+test("a contract built before SDK 0.68 says so instead of failing", async (t) => {
   const client = await createThruputClient({ transport: new MockTransport() });
   // Counter built with SDK 0.60.1: spec schema 1.
   mockDeployment(t, client, rv32("../../../tests/fixtures/counter-v6.rv32a"));
@@ -173,7 +173,7 @@ test("a contract built before SDK 0.67 says so instead of failing", async (t) =>
   assert.equal(result.metadata, "unsupportedSchema");
   assert.equal(
     result.schemaNotice,
-    "This contract was built with an older SDK (spec schema 1). Rebuild it with SDK 0.67 or newer to show its spec.",
+    "This contract was built with an older SDK (spec schema 1). Rebuild it with SDK 0.68 or newer to show its spec.",
   );
   assert.deepEqual(result.methods, []);
 });

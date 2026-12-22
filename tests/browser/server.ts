@@ -15,7 +15,7 @@ async function main() {
   const counterArtifact = new Uint8Array(readFileSync(new URL("../fixtures/counter-v7.rv32a", import.meta.url)));
   const counterContract = { contract_type: ContractType.kRv32, rv32_contract: { data: counterArtifact } } as const;
   const counterHash = toBase58(hashContract(counterContract));
-  // Other deployed RV32 contracts, by address: a SignedOp 0.2 wallet, and a counter built before SDK 0.67.
+  // Other deployed RV32 contracts, by address: a SignedOp 0.2 wallet, and a counter built before SDK 0.68.
   const otherContracts = new Map([
     [identifier(0xc6), "../../scripts/seed-local-node/contracts/permit_wallet.rv32a"],
     [identifier(0xc7), "../fixtures/counter-v6.rv32a"],
@@ -137,6 +137,7 @@ async function main() {
             protocol: 1, networkHash: identifier(0), proposer: identifier(0x11),
             blockTimepoint: "1770000000000000000", txsHash: identifier(0x22),
             storageHash: identifier(0x33), eventsHash: identifier(0x44),
+            outboundHash: identifier(0x77),
             configHash: identifier(0x55), proposalTxsHash: identifier(0x66), upgrades: [],
           } : null;
           break;

@@ -86,7 +86,7 @@ test("argument display preserves wide integers and formats addresses consistentl
     formatArgumentValue(18446744073709551615n, { v: ContractTypeKind.U64 }),
     "18446744073709551615",
   );
-  assert.equal(formatArgumentValue("", { v: ContractTypeKind.String }), '""');
+  assert.equal(formatArgumentValue("", { v: ContractTypeKind.String, max_len: 0n }), '""');
   assert.equal(
     formatArgumentValue(false, { v: ContractTypeKind.Bool }),
     "false",
@@ -345,6 +345,7 @@ test("an argument that is a generic instance keeps the scope it was written in",
 test("a spec schema notice names an older SDK only for an older schema", () => {
   assert.match(unsupportedSchemaNotice(1).full, /older SDK \(spec schema 1\)/);
   assert.match(unsupportedSchemaNotice(1).short, /older SDK/);
-  assert.doesNotMatch(unsupportedSchemaNotice(3).full, /older SDK/);
-  assert.match(unsupportedSchemaNotice(3).full, /spec schema 3/);
+  assert.match(unsupportedSchemaNotice(2).full, /older SDK/);
+  assert.doesNotMatch(unsupportedSchemaNotice(4).full, /older SDK/);
+  assert.match(unsupportedSchemaNotice(4).full, /spec schema 4/);
 });

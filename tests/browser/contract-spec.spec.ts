@@ -126,12 +126,12 @@ test("a SignedOp 0.2 wallet shows generic types, an Encoded body and an AnyOf gr
   await expect(page.getByText("body: Encoded<T>", { exact: true })).toBeVisible();
 });
 
-test("a contract built before SDK 0.67 shows an older SDK message", async ({ page }) => {
+test("a contract built before SDK 0.68 shows an older SDK message", async ({ page }) => {
   await page.goto(`/address/${identifier(0xc7)}`);
   await page.getByRole("tab", { name: "Contract spec", exact: true }).click();
   await expect(
     page.getByText(
-      "This contract was built with an older SDK (spec schema 1). Rebuild it with SDK 0.67 or newer to show its spec.",
+      "This contract was built with an older SDK (spec schema 1). Rebuild it with SDK 0.68 or newer to show its spec.",
       { exact: true },
     ),
   ).toBeVisible();
