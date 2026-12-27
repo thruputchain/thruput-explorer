@@ -10,7 +10,7 @@ import {
   deriveEntrypointID,
   ThruputError,
 } from "@thruputchain/client";
-import { DefaultWallet } from "@thruputchain/client/contracts";
+import { DefaultWallet, ERC20, Token } from "@thruputchain/client/contracts";
 import {
   codec,
   deserialize,
@@ -289,11 +289,13 @@ const grantNode = (
     child_nodes: children,
   }) as AuthTokenNode;
 
-/** Load a transaction whose root, and every call it requests, is the native wallet. */
-async function loadWalletInput(
+async function loadNativeInput(
   t: TestContext,
   root: (target: ContractAddress) => Invocation,
+  nativeId: HogexecPrecompiledNativeContracts = walletContract.native_contract_id,
 ) {
+  const native = { ...walletContract, native_contract_id: nativeId };
+  const nativeHash = hashContract(native);
   const client = await createThruputClient({ transport: new MockTransport() });
   const tx = transaction();
   tx.invocation = root(tx.invocation.invoked_address);
@@ -314,17 +316,28 @@ async function loadWalletInput(
       stateBlockHeight: 5n,
       selection: {
         source: "networkDefault",
-        contract: { hash: walletHash, size: 0, contractType: ContractType.kNative },
+        contract: { hash: nativeHash, size: 0, contractType: ContractType.kNative },
       },
     }),
   );
   t.mock.method(client, "getContractArtifact", async () => ({
-    hash: walletHash,
-    contractXdr: serialize(walletContract, codec.Contract),
+    hash: nativeHash,
+    contractXdr: serialize(native, codec.Contract),
   }));
   const result = await loadTransactionInput(client, toBase58(hash));
   if (result.status !== "available") assert.fail(result.reason);
   return result;
+}
+
+for (const [name, binding] of [["ERC20", ERC20], ["ThruputToken", Token]] as const) {
+  test(`native ${name} transfer uses its own input spec`, async (t) => {
+    const result = await loadNativeInput(t, (target) =>
+      binding.v0_1.transfer.invocation(target, gasAmount(100000n), { receiver: target, amount: 123n }),
+      HogexecPrecompiledNativeContracts.kNativeContractNativeToken,
+    );
+    assert.equal(result.root.displayMethod, `${name}.transfer`);
+    assert.equal(result.root.arguments?.[1].value, "123");
+  });
 }
 
 const execute = (mints: Uint8Array[], tokens: WalletTokens[]) =>
@@ -349,7 +362,7 @@ test("wallet requests that mint and forward auth tokens show their grants", asyn
     grantNode(2, [0xbb], [grantNode(3, [0xcc])]),
     grantNode(4, [0xdd]),
   ]);
-  const result = await loadWalletInput(
+  const result = await loadNativeInput(
     t,
     execute(
       [serialize(tree, codec.AuthTokenNode), new Uint8Array([1, 2, 3])],
@@ -381,7 +394,7 @@ test("wallet requests that mint and forward auth tokens show their grants", asyn
 });
 
 test("token references to a missing mint or a later call are marked", async (t) => {
-  const result = await loadWalletInput(
+  const result = await loadNativeInput(
     t,
     execute(
       [],
@@ -407,7 +420,7 @@ test("a grant tree preview stops at 128 nodes and reports truncation", async (t)
   // Four levels of four children: 1 + 4 + 16 + 64 + 256 nodes.
   const level = (depth: number): AuthTokenNode =>
     grantNode(depth, [], depth === 4 ? [] : Array.from({ length: 4 }, () => level(depth + 1)));
-  const result = await loadWalletInput(
+  const result = await loadNativeInput(
     t,
     execute([serialize(level(0), codec.AuthTokenNode)], []),
   );
@@ -418,14 +431,14 @@ test("a grant tree preview stops at 128 nodes and reports truncation", async (t)
 });
 
 test("only malformed wallet calldata is labelled malformed", async (t) => {
-  const malformed = await loadWalletInput(t, (target) => ({
+  const malformed = await loadNativeInput(t, (target) => ({
     ...execute([], [])(target),
     calldata: calldata(new Uint8Array([1, 2, 3])),
   }));
   assert.match(malformed.root.metadata, /Malformed wallet request/);
   assert.deepEqual([malformed.mints, malformed.requested], [[], []]);
 
-  const unknown = await loadWalletInput(t, (target) => ({
+  const unknown = await loadNativeInput(t, (target) => ({
     ...execute([], [])(target),
     entrypoint: deriveEntrypointID("DefaultWallet", "0.1.0", "unknown"),
   }));

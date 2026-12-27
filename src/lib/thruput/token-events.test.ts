@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { addressFromBase58, fromHex0x, type EmittedEvent } from "@thruputchain/client";
-import { thruput_erc20_if as ERC20, decodeERC20Event } from "@thruputchain/client/contracts";
+import { thruput_erc20_if as ERC20, thruput_token_if as Token, decodeERC20Event } from "@thruputchain/client/contracts";
 import { CxsWriter, Int128Codec } from "@thruputchain/protocol";
 
 import { identifier, transferEvent } from "./test-fixtures";
@@ -11,6 +11,19 @@ import { decodeTokenEvent } from "./token-events";
 const from = identifier(0x11);
 const to = identifier(0x22);
 const zero = identifier(0);
+
+test("Token uses explicit mint and burn events and accepts a zero participant", () => {
+  const event = transferEvent({ to: zero });
+  const { TransferEvent, MintEvent, BurnEvent } = Token.v0_1.events;
+  event.topics[0] = TransferEvent.signature;
+  assert.equal(decodeTokenEvent(event)?.kind, "token-transfer");
+  event.topics = [MintEvent.signature, addressFromBase58(to)];
+  assert.equal(decodeTokenEvent(event)?.to, to);
+  event.topics = [BurnEvent.signature, addressFromBase58(from)];
+  assert.deepEqual(decodeTokenEvent(event), {
+    kind: "token-burn", name: "Burn", from, rawAmount: "15000000", amount: "15000000", symbol: undefined,
+  });
+});
 
 test("decodes a captured rc.16 HOG transfer with the renamed event signature", () => {
   const event = {

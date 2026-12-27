@@ -1,12 +1,11 @@
 import { addressFromBase58, toBase58, toHex0x, type IdentifiedEvent } from "@thruputchain/client";
-import { thruput_erc20_if as ERC20 } from "@thruputchain/client/contracts";
 
 import { parseContractAddress } from "@/lib/validation";
 
 import { createExplorerThruputClient, getExplorerRpcConfig, historyPageLimit } from "./client";
 import { getNativeBalance, type NativeBalanceView } from "./native-balance";
 import { toRpcFailure } from "./rpc";
-import { decodeTokenEvent } from "./token-events";
+import { decodeTokenEvent, transferFilter } from "./token-events";
 import { getTokenMetadata, type TokenMetadata } from "./token-metadata";
 import type { DecodedEventView, RpcFailure } from "./types";
 import { loadContractSpec, type ContractSpecView } from "./contract-spec";
@@ -80,11 +79,11 @@ export async function loadAddressPageData(addressInput: string): Promise<Address
         : client
             .getEvents({
               filters: [
-                ERC20.v0_1.events.TransferEvent.filter({
+                transferFilter({
                   addresses: [nativeTokenAddress],
                   topics: { from: contractAddress },
                 }),
-                ERC20.v0_1.events.TransferEvent.filter({
+                transferFilter({
                   addresses: [nativeTokenAddress],
                   topics: { to: contractAddress },
                 }),

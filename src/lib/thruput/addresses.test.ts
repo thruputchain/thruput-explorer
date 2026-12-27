@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { test, type TestContext } from "node:test";
 
 import { MockTransport, addressFromBase58, addressToStrkey, createThruputClient, hashFromBase58, toBase58, type EventQuery, type IdentifiedEvent } from "@thruputchain/client";
-import { thruput_erc20_if as ERC20 } from "@thruputchain/client/contracts";
+import { thruput_erc20_if as ERC20, thruput_token_if as Token } from "@thruputchain/client/contracts";
 
 import { loadAddressPageData } from "./addresses";
 import { NATIVE_TOKEN_ADDRESS } from "./client";
@@ -74,7 +74,10 @@ test("address merges incoming and outgoing native-token history with roots and d
       filters: [
         ERC20.v0_1.events.TransferEvent.filter({ addresses: [addressFromBase58(NATIVE_TOKEN_ADDRESS)], topics: { from: addressFromBase58(address) } }),
         ERC20.v0_1.events.TransferEvent.filter({ addresses: [addressFromBase58(NATIVE_TOKEN_ADDRESS)], topics: { to: addressFromBase58(address) } }),
-      ],
+      ].map((filter) => ({
+        ...filter,
+        topics: { ...filter.topics, topic0: [ERC20.v0_1.events.TransferEvent.signature, Token.v0_1.events.TransferEvent.signature] },
+      })),
       start: { order: "descending", anchor: { kind: "atEnd" } }, limit: 25,
     },
     { filters: [{ addresses: [addressFromBase58(address)] }], start: { order: "descending", anchor: { kind: "atEnd" } }, limit: 25 },

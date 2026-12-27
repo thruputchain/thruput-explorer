@@ -1,5 +1,5 @@
 import { addressFromBase58, type ThruputClient } from "@thruputchain/client";
-import { ERC20Metadata } from "@thruputchain/client/contracts";
+import { ERC20Metadata, TokenMetadata as StandardMetadata } from "@thruputchain/client/contracts";
 
 import { NATIVE_TOKEN_ADDRESS } from "./client";
 
@@ -23,10 +23,21 @@ export async function getTokenMetadata(client: ThruputClient, address: string): 
   const builtIn = getBuiltInTokenMetadata(address);
   if (builtIn) return builtIn;
   const contract = addressFromBase58(address);
+  for (const metadata of [ERC20Metadata.v0_1, StandardMetadata.v0_1]) {
+    const result = await readMetadata(client, contract, metadata);
+    if (result) return result;
+  }
+}
+
+async function readMetadata(
+  client: ThruputClient,
+  contract: ReturnType<typeof addressFromBase58>,
+  metadata: typeof ERC20Metadata.v0_1 | typeof StandardMetadata.v0_1,
+) {
   const response = await client.readViews({ calls: [
-    ERC20Metadata.v0_1.name.viewRequest({ address: contract }),
-    ERC20Metadata.v0_1.symbol.viewRequest({ address: contract }),
-    ERC20Metadata.v0_1.decimals.viewRequest({ address: contract }),
+    metadata.name.viewRequest({ address: contract }),
+    metadata.symbol.viewRequest({ address: contract }),
+    metadata.decimals.viewRequest({ address: contract }),
   ] }).catch(() => undefined);
   if (!response) return undefined;
   const [nameResult, symbolResult, decimalsResult] = response.results;
