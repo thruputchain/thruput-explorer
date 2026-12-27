@@ -213,7 +213,7 @@ function TransactionHistoryCard({
       <CardContent>
         {partial && !error ? (
           <p role="status" className="mb-4 text-sm text-muted-foreground">
-            Some activity sources are unavailable.
+            Transaction history may be incomplete.
           </p>
         ) : null}
         {error ? (

@@ -132,7 +132,7 @@ test("empty, partial, pending, and unavailable views retain the themed shell", a
   await page.setViewportSize({ width: 390, height: 844 });
   for (const [name, path, message] of [
     ["empty", `/address/${identifier(0x33)}`, "No transactions found for this address."],
-    ["partial", `/address/${identifier(0x44)}`, "Some activity sources are unavailable."],
+    ["partial", `/address/${identifier(0x44)}`, "Transaction history may be incomplete."],
     ["pending", `/tx/${identifier(0xcc)}`, "Pending"],
     ["unavailable", `/tx/${identifier(0xee)}`, "Thruput RPC unavailable"],
   ]) {
