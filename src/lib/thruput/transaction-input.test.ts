@@ -10,7 +10,8 @@ import {
   deriveEntrypointID,
   ThruputError,
 } from "@thruputchain/client";
-import { DefaultWallet, ERC20, Token } from "@thruputchain/client/contracts";
+import { fixedBytes, signedToken } from "@thruputchain/client/contract";
+import { DefaultWallet, ERC20, Token, TokenMint, TokenPermit, InterfaceDiscovery } from "@thruputchain/client/contracts";
 import {
   codec,
   deserialize,
@@ -337,6 +338,21 @@ for (const [name, binding] of [["ERC20", ERC20], ["ThruputToken", Token]] as con
     );
     assert.equal(result.root.displayMethod, `${name}.transfer`);
     assert.equal(result.root.arguments?.[1].value, "123");
+  });
+}
+
+const nativeGas = gasAmount(100000n);
+for (const [method, invocation] of [
+  ["ThruputTokenMint.mint", (target: ContractAddress) =>
+    TokenMint.v0_1.mint.invocation(target, nativeGas, { receiver: target, amount: 1n })],
+  ["ThruputTokenPermit.delete_allowance_signed", (target: ContractAddress) =>
+    TokenPermit.v0_1.deleteAllowanceSigned.invocation(target, nativeGas, { grant: signedToken() })],
+  ["ThruputInterfaceDiscovery.supports_interface", (target: ContractAddress) =>
+    InterfaceDiscovery.v0_1.supportsInterface.invocation(target, nativeGas, { interfaceId: fixedBytes(new Uint8Array(8), 8) })],
+] as const) {
+  test(`previews native ${method}`, async (t) => {
+    const result = await loadNativeInput(t, invocation, HogexecPrecompiledNativeContracts.kNativeContractNativeToken);
+    assert.equal(result.root.displayMethod, method);
   });
 }
 

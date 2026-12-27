@@ -12,6 +12,20 @@ const from = identifier(0x11);
 const to = identifier(0x22);
 const zero = identifier(0);
 
+test("negative Token movements remain raw events", () => {
+  const { TransferEvent, MintEvent, BurnEvent } = Token.v0_1.events;
+  const event = transferEvent();
+  const writer = new CxsWriter();
+  writer.writeInt128(-1n);
+  event.data = writer.finish();
+  event.topics[0] = TransferEvent.signature;
+  assert.equal(decodeTokenEvent(event), undefined);
+  for (const descriptor of [MintEvent, BurnEvent]) {
+    event.topics = [descriptor.signature, addressFromBase58(from)];
+    assert.equal(decodeTokenEvent(event), undefined);
+  }
+});
+
 test("Token uses explicit mint and burn events and accepts a zero participant", () => {
   const event = transferEvent({ to: zero });
   const { TransferEvent, MintEvent, BurnEvent } = Token.v0_1.events;

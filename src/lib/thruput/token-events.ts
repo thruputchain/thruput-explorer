@@ -1,21 +1,13 @@
 import { formatUnits, toBase58, type EmittedEvent } from "@thruputchain/client";
 import {
   decodeERC20Event, decodeTokenEvent as decodeStandardEvent,
-  thruput_erc20_if, thruput_token_if,
+  tokenTransferEvent,
 } from "@thruputchain/client/contracts";
 
 import type { TokenMetadata } from "./token-metadata";
 import type { DecodedEventView } from "./types";
 
-const transfer = thruput_erc20_if.v0_1.events.TransferEvent;
-
-export function transferFilter(input: Parameters<typeof transfer.filter>[0]) {
-  const filter = transfer.filter(input);
-  return {
-    ...filter,
-    topics: { ...filter.topics, topic0: [transfer.signature, thruput_token_if.v0_1.events.TransferEvent.signature] },
-  };
-}
+export const transferFilter = tokenTransferEvent.filter;
 
 export function decodeTokenEvent(
   event: EmittedEvent,
@@ -29,6 +21,7 @@ export function decodeTokenEvent(
   }
 
   if (decoded?.name !== "TransferEvent" && decoded?.name !== "MintEvent" && decoded?.name !== "BurnEvent") return undefined;
+  if (decoded.fields.amount < 0n) return undefined;
   const rawAmount = decoded.fields.amount.toString();
   const decimals = metadata?.decimals;
   const scaled = decimals !== undefined && decimals >= 0 && decimals <= MAX_DISPLAY_DECIMALS;

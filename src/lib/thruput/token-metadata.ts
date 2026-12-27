@@ -1,5 +1,5 @@
 import { addressFromBase58, type ThruputClient } from "@thruputchain/client";
-import { ERC20Metadata, TokenMetadata as StandardMetadata } from "@thruputchain/client/contracts";
+import { ERC20Metadata, TokenMetadata as StandardMetadata, needsTokenFallback } from "@thruputchain/client/contracts";
 
 import { NATIVE_DECIMALS, NATIVE_TOKEN_ADDRESS } from "./client";
 
@@ -24,9 +24,18 @@ export async function getTokenMetadata(client: ThruputClient, address: string): 
   if (builtIn) return builtIn;
   const contract = addressFromBase58(address);
   const erc20 = await readMetadata(client, contract, ERC20Metadata.v0_1);
-  if (erc20?.decimals !== undefined) return erc20;
+  if (!erc20?.retry) return erc20?.fields;
   const token = await readMetadata(client, contract, StandardMetadata.v0_1);
-  return token?.decimals !== undefined ? token : erc20 ?? token;
+  if (!token?.fields) return erc20.fields;
+  if (!erc20.fields) return token.fields;
+  if (token.height !== erc20.height) {
+    return erc20.fields.decimals === undefined && token.fields.decimals !== undefined ? token.fields : erc20.fields;
+  }
+  return {
+    name: token.fields.name ?? erc20.fields.name,
+    symbol: token.fields.symbol ?? erc20.fields.symbol,
+    decimals: token.fields.decimals ?? erc20.fields.decimals,
+  };
 }
 
 async function readMetadata(
@@ -45,12 +54,15 @@ async function readMetadata(
   const symbol = symbolResult.kind === "return" ? symbolResult.value : undefined;
   const decimals = decimalsResult.kind === "return" ? decimalsResult.value : undefined;
 
-  if (name == null && symbol == null && decimals == null) return undefined;
-
   return {
-    name: name ?? undefined,
-    symbol: symbol ?? undefined,
-    decimals: normalizeDecimals(decimals),
+    height: response.stateBlockHeight,
+    retry: symbolResult.kind !== "unsupported" && decimalsResult.kind !== "unsupported" &&
+      (needsTokenFallback(symbolResult) || needsTokenFallback(decimalsResult)),
+    fields: name == null && symbol == null && decimals == null ? undefined : {
+      name: name ?? undefined,
+      symbol: symbol ?? undefined,
+      decimals: normalizeDecimals(decimals),
+    },
   };
 }
 

@@ -123,6 +123,17 @@ test("Token decimals take precedence over partial ERC20 metadata", async (t) => 
   assert.deepEqual(await getTokenMetadata(client, hash), { name: "Token", symbol: "TOK", decimals: 0 });
 });
 
+test("fills missing decimals without losing same-height ERC20 fields", async (t) => {
+  const transport = new MockTransport();
+  const client = await createThruputClient({ transport });
+  const responses = [
+    metadataBatchResponse(["Gold", "GLD", null]),
+    metadataBatchResponse([undefined, undefined, 2n], "Token"),
+  ];
+  t.mock.method(transport, "request", async () => responses.shift());
+  assert.deepEqual(await getTokenMetadata(client, hash), { name: "Gold", symbol: "GLD", decimals: 2 });
+});
+
 test("latest feed reports RPC failure instead of an empty successful feed", async (t) => {
   const request = t.mock.method(HttpTransport.prototype, "request", async () => {
     throw new Error("Events RPC unavailable");
