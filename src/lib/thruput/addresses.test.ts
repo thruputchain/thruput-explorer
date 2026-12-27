@@ -35,6 +35,7 @@ test("address merges incoming and outgoing native-token history with roots and d
   const client = await mockClient(t);
   const incoming = event(2, 42n);
   const outgoing = event(3, 43n, { from: address, to: peer });
+  outgoing.event.topics[0] = Token.v0_1.events.TransferEvent.signature;
   const repeated = { ...incoming, transactionHash: hashFromBase58(hash(2)), sequenceNumber: 4 };
   const emitted = event(4, 44n, { contractAddress: address });
   const roots = t.mock.method(client, "getTransactionsByRootAddress", async () => ({ transactions: [

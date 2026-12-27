@@ -23,10 +23,10 @@ export async function getTokenMetadata(client: ThruputClient, address: string): 
   const builtIn = getBuiltInTokenMetadata(address);
   if (builtIn) return builtIn;
   const contract = addressFromBase58(address);
-  for (const metadata of [ERC20Metadata.v0_1, StandardMetadata.v0_1]) {
-    const result = await readMetadata(client, contract, metadata);
-    if (result) return result;
-  }
+  const erc20 = await readMetadata(client, contract, ERC20Metadata.v0_1);
+  if (erc20?.decimals !== undefined) return erc20;
+  const token = await readMetadata(client, contract, StandardMetadata.v0_1);
+  return token?.decimals !== undefined ? token : erc20 ?? token;
 }
 
 async function readMetadata(
