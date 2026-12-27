@@ -1,3 +1,4 @@
+import { NATIVE_DECIMALS } from "./client";
 import {
   deriveEntrypointID,
   hashFromBase58,
@@ -22,7 +23,7 @@ import {
   type ContractSpec,
 } from "@thruputchain/client/contract";
 import {
-  DefaultWalletSpec, ERC20Spec, ERC20PermitSpec, TokenSpec, TokenPermitSpec,
+  DefaultWalletSpec, ERC20Spec, ERC20PermitSpec, InterfaceDiscoverySpec, TokenSpec, TokenPermitSpec,
 } from "@thruputchain/client/contracts";
 import {
   ContractType,
@@ -125,8 +126,13 @@ function describeMint(mint: WalletMint, budget: DisplayBudget): MintView {
 }
 
 const nativeTokenSpecs = new Map<string, ContractSpec>();
-for (const spec of [ERC20Spec, ERC20PermitSpec, TokenSpec, TokenPermitSpec]) {
+const nativeInterfaces = new Set([
+  "ERC20", "ERC20Permit", "ThruputToken", "ThruputTokenMint",
+  "ThruputTokenPermit", "ThruputInterfaceDiscovery",
+]);
+for (const spec of [ERC20Spec, ERC20PermitSpec, TokenSpec, TokenPermitSpec, InterfaceDiscoverySpec]) {
   for (const iface of spec.interfaces) {
+    if (!nativeInterfaces.has(iface.name)) continue;
     for (const method of iface.methods) {
       nativeTokenSpecs.set(toHex0x(deriveEntrypointID(iface.name, iface.vers, method.name)), spec);
     }
@@ -251,7 +257,7 @@ export async function loadTransactionInput(
             ) {
               view.deployment = {
                 hash: toBase58(args.contract_hash),
-                funding: `${formatUnits(args.amount, 7)} native tokens`,
+                funding: `${formatUnits(args.amount, NATIVE_DECIMALS)} native tokens`,
                 initializer:
                   args.initializer === null
                     ? "None"

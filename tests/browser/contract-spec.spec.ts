@@ -95,7 +95,7 @@ test("native token contract events use built-in decoding without a spec", async 
 test("token history explains unavailable decimals instead of claiming empty history", async ({ page }) => {
   await page.goto(`/address/${identifier(0xc5)}`);
   await page.getByRole("tab", { name: "Token Transfers", exact: true }).click();
-  await expect(page.getByText(/Transfer details are unavailable because token decimals/)).toBeVisible();
+  await expect(page.getByText(/Token decimals are unavailable/)).toBeVisible();
   await expect(page.getByText(/Transfers, mints, and burns appear here/)).toHaveCount(0);
 });
 

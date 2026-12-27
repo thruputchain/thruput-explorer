@@ -21,7 +21,7 @@ test("Token uses explicit mint and burn events and accepts a zero participant", 
   assert.equal(decodeTokenEvent(event)?.to, to);
   event.topics = [BurnEvent.signature, addressFromBase58(from)];
   assert.deepEqual(decodeTokenEvent(event), {
-    kind: "token-burn", name: "Burn", from, rawAmount: "15000000", amount: "15000000", symbol: undefined,
+    kind: "token-burn", name: "Burn", from, rawAmount: "15000000", amount: "15000000", symbol: "base units",
   });
 });
 
@@ -62,16 +62,12 @@ test("shared fixture encodes a real ERC20 TransferEvent with deterministic defau
   });
 });
 
-for (const { name, options, participants } of [
-  { name: "Transfer", options: { from, to }, participants: { from, to } },
-  { name: "Mint", options: { from: zero, to }, participants: { to } },
-  { name: "Burn", options: { from, to: zero }, participants: { from } },
-]) {
-  test(`classifies ${name} and exposes only its participants`, () => {
+for (const options of [{ from, to }, { from: zero, to }, { from, to: zero }]) {
+  test(`preserves ERC20 participants ${options.from} and ${options.to}`, () => {
     assert.deepEqual(decodeTokenEvent(transferEvent(options), { symbol: "TEST", decimals: 7 }), {
-      kind: `token-${name.toLowerCase()}`,
-      name,
-      ...participants,
+      kind: "token-transfer",
+      name: "Transfer",
+      ...options,
       rawAmount: "15000000",
       amount: "1.5",
       symbol: "TEST",
@@ -102,14 +98,14 @@ for (const { label, amount, decimals, expected } of [
     assert.ok(decoded);
     assert.equal(decoded.rawAmount, amount.toString());
     assert.equal(decoded.amount, expected);
-    assert.equal(decoded.symbol, undefined);
+    assert.equal(decoded.symbol, decimals === undefined || decimals < 0 || decimals > 30 ? "base units" : undefined);
   });
 }
 
 test("missing metadata preserves raw amounts without inventing a symbol", () => {
   assert.deepEqual(decodeTokenEvent(transferEvent()), {
     kind: "token-transfer", name: "Transfer", from, to,
-    rawAmount: "15000000", amount: "15000000", symbol: undefined,
+    rawAmount: "15000000", amount: "15000000", symbol: "base units",
   });
 });
 

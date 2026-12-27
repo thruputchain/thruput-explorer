@@ -1,7 +1,7 @@
 import { addressFromBase58, type ThruputClient } from "@thruputchain/client";
 import { ERC20Metadata, TokenMetadata as StandardMetadata } from "@thruputchain/client/contracts";
 
-import { NATIVE_TOKEN_ADDRESS } from "./client";
+import { NATIVE_DECIMALS, NATIVE_TOKEN_ADDRESS } from "./client";
 
 export type TokenMetadata = {
   name?: string;
@@ -11,7 +11,7 @@ export type TokenMetadata = {
 
 const MAX_DISPLAY_DECIMALS = 30;
 const BUILT_IN_TOKEN_METADATA: Record<string, TokenMetadata> = {
-  [NATIVE_TOKEN_ADDRESS]: { name: "Native token", symbol: "native tokens", decimals: 7 },
+  [NATIVE_TOKEN_ADDRESS]: { name: "Native token", symbol: "native tokens", decimals: NATIVE_DECIMALS },
 };
 
 export function getBuiltInTokenMetadata(address: string): TokenMetadata | undefined {

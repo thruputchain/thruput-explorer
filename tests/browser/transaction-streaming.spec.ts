@@ -53,7 +53,7 @@ test("transaction details render while optional metadata is still pending", asyn
         ),
       ]);
     expect(colors.length).toBeGreaterThan(1);
-    await expect(page.getByText("Amount", { exact: true })).toHaveCount(0);
+    await expect(page.getByText("15000000 base units", { exact: true })).toBeVisible();
     await expect(page.getByLabel("Raw event 1", { exact: true })).toBeVisible();
     const state = await (
       await request.get(`${rpcOrigin}/metadata/state`)

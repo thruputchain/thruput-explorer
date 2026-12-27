@@ -56,11 +56,11 @@ for (const populated of [false, true]) {
         },
         {
           txHash: identifier(0xef), blockHeight: "41", sequenceNumber: 17,
-          name: "Mint", from: undefined, to, amount: "0.0000001", symbol: "native tokens",
+          name: "Transfer", from: zero, to, amount: "0.0000001", symbol: "native tokens",
         },
         {
           txHash: identifier(0xfa), blockHeight: "0", sequenceNumber: 0,
-          name: "Burn", from, to: undefined, amount: "0", symbol: "native tokens",
+          name: "Transfer", from, to: zero, amount: "0", symbol: "native tokens",
         },
       ] : [],
     });

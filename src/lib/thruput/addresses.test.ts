@@ -123,7 +123,7 @@ test("custom-token events retain raw evidence when decimals are unavailable", as
   const result = await loadAddressPageData(address);
   if (result.status !== "ok") assert.fail("Expected address data");
   const [view] = result.contractEvents;
-  assert.equal(view.decoded, undefined);
+  assert.equal(view.decoded?.symbol, "base units");
   assert.equal(view.txHash, hash(4));
   assert.equal(view.topics.length, emitted.event.topics.length);
   assert.equal(view.data, `0x${Buffer.from(emitted.event.data).toString("hex")}`);

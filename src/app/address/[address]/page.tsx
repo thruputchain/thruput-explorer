@@ -121,11 +121,11 @@ function AddressActivityTabs({
         />
       </TabsContent>
       <TabsContent value="transfers">
-        {data.metadata ? (
+        {data.metadata || data.contractEvents.some(isTokenTransferEvent) ? (
           <TokenContractTransfersCard
             events={data.contractEvents}
             error={data.contractEventsError}
-            decimals={data.metadata.decimals}
+            decimals={data.metadata?.decimals}
           />
         ) : (
           <NativeTokenTransfersCard
@@ -364,15 +364,13 @@ function TokenContractTransfersCard({
             description="Raw events will appear here when the RPC returns emitted events for this address."
             error={error}
           />
-        ) : decimals === undefined ? (
+        ) : visibleEvents.length === 0 && decimals === undefined ? (
           <p className="text-sm text-muted-foreground">
-            Transfer details are unavailable because token decimals could not be
-            loaded. Raw events are available in the Events tab.
+            Token decimals are unavailable. Check the Events tab for raw events.
           </p>
         ) : visibleEvents.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            Transfers, mints, and burns appear here when this token emits ERC20
-            Transfer events.
+            Transfers, mints, and burns appear here when this token emits them.
           </p>
         ) : (
           <Table>

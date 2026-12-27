@@ -1,10 +1,11 @@
 import { cache } from "react";
 import { HttpTransport, createThruputClient, toBase58, type ThruputClient, type Transport } from "@thruputchain/client";
-import { NATIVE_TOKEN_ADDRESS as NATIVE_TOKEN_CONTRACT_ADDRESS } from "@thruputchain/protocol";
+import { kNativeTokenDivisibility, NATIVE_TOKEN_ADDRESS as NATIVE_TOKEN_CONTRACT_ADDRESS } from "@thruputchain/protocol";
 
 const DEFAULT_RPC_URL = "http://localhost:9545";
 /** Base58 form of the protocol-defined native-token contract address. */
 export const NATIVE_TOKEN_ADDRESS = toBase58(NATIVE_TOKEN_CONTRACT_ADDRESS);
+export const NATIVE_DECIMALS = kNativeTokenDivisibility.toString().length - 1;
 
 export type ExplorerRpcConfig = {
   rpcUrl: string;
@@ -13,7 +14,7 @@ export type ExplorerRpcConfig = {
     name: "Native token";
     // The native token has no ticker; amounts read "1.5 native tokens", as in the CLI.
     symbol: "native tokens";
-    decimals: 7;
+    decimals: number;
   };
 };
 
@@ -36,7 +37,7 @@ export function getExplorerRpcConfig(): ExplorerRpcConfig {
       address: NATIVE_TOKEN_ADDRESS,
       name: "Native token",
       symbol: "native tokens",
-      decimals: 7,
+      decimals: NATIVE_DECIMALS,
     },
   };
 }

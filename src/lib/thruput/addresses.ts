@@ -177,9 +177,7 @@ function formatAddressEvent(
     sequenceNumber: entry.sequenceNumber,
     contractAddress: eventContractAddress,
     contractName: metadata?.name,
-    decoded: metadata?.decimals !== undefined
-      ? decodeTokenEvent(entry.event, metadata)
-      : undefined,
+    decoded: decodeTokenEvent(entry.event, metadata),
     topics: entry.event.topics.map(toHex0x),
     data: toHex0x(entry.event.data),
   };
