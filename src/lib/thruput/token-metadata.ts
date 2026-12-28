@@ -1,7 +1,7 @@
 import { addressFromBase58, type ThruputClient } from "@thruputchain/client";
-import { ERC20Metadata, TokenMetadata as StandardMetadata, needsTokenFallback } from "@thruputchain/client/contracts";
+import { ERC20Metadata, TokenMetadata as StandardMetadata } from "@thruputchain/client/contracts";
 
-import { NATIVE_DECIMALS, NATIVE_TOKEN_ADDRESS } from "./client";
+import { NATIVE_TOKEN_ADDRESS } from "./client";
 
 export type TokenMetadata = {
   name?: string;
@@ -11,7 +11,7 @@ export type TokenMetadata = {
 
 const MAX_DISPLAY_DECIMALS = 30;
 const BUILT_IN_TOKEN_METADATA: Record<string, TokenMetadata> = {
-  [NATIVE_TOKEN_ADDRESS]: { name: "Native token", symbol: "native tokens", decimals: NATIVE_DECIMALS },
+  [NATIVE_TOKEN_ADDRESS]: { name: "Native token", symbol: "native tokens", decimals: 7 },
 };
 
 export function getBuiltInTokenMetadata(address: string): TokenMetadata | undefined {
@@ -57,7 +57,7 @@ async function readMetadata(
   return {
     height: response.stateBlockHeight,
     retry: symbolResult.kind !== "unsupported" && decimalsResult.kind !== "unsupported" &&
-      (needsTokenFallback(symbolResult) || needsTokenFallback(decimalsResult)),
+      (symbol == null || decimals == null),
     fields: name == null && symbol == null && decimals == null ? undefined : {
       name: name ?? undefined,
       symbol: symbol ?? undefined,

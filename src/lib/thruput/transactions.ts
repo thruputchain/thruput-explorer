@@ -225,7 +225,7 @@ async function enrichTransactionEvents(
     return {
       ...view,
       ...(preview ? { specEvent: preview } : {}),
-      ...(enrichmentNotice && (!view.decoded || !metadataByAddress.has(address)) ? { enrichmentNotice } : {}),
+      ...(enrichmentNotice && !view.decoded ? { enrichmentNotice } : {}),
     };
   });
 }
@@ -236,7 +236,10 @@ function formatEvent(event: EmittedEvent, metadata?: TokenMetadata): EventView {
     contractName: metadata?.name,
     topics: event.topics.map(toHex0x),
     data: toHex0x(event.data),
-    decoded: decodeTokenEvent(event, metadata),
+    decoded:
+      metadata?.decimals !== undefined
+        ? decodeTokenEvent(event, metadata)
+        : undefined,
   };
 }
 

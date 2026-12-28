@@ -171,7 +171,7 @@ test("core events load without metadata; enrichment queries each unique contract
   assert.deepEqual(result.status, { status: "committed", height });
   assert.ok(result.receipt);
   assert.deepEqual(metadataContracts, []);
-  assert.equal(result.receipt.events[0].decoded?.symbol, "base units");
+  assert.equal(result.receipt.events[0].decoded, undefined);
   assert.equal(result.receipt.events[0].contractName, undefined);
   const enrichedEvents = await result.loadEnrichedEvents!();
   assert.deepEqual(metadataContracts.sort(), contracts);
@@ -242,8 +242,7 @@ for (const decimals of [undefined, null, 31n, 0n]) {
       assert.equal(enriched.decoded?.amount, "10000000");
       assert.equal(enriched.decoded?.symbol, "TOKEN");
     } else {
-      assert.equal(enriched.decoded?.symbol, "base units");
-      assert.equal(enriched.decoded?.amount, "10000000");
+      assert.equal(enriched.decoded, undefined);
     }
   });
 }

@@ -35,7 +35,7 @@ test("Token uses explicit mint and burn events and accepts a zero participant", 
   assert.equal(decodeTokenEvent(event)?.to, to);
   event.topics = [BurnEvent.signature, addressFromBase58(from)];
   assert.deepEqual(decodeTokenEvent(event), {
-    kind: "token-burn", name: "Burn", from, rawAmount: "15000000", amount: "15000000", symbol: "base units",
+    kind: "token-burn", name: "Burn", from, rawAmount: "15000000", amount: "15000000", symbol: undefined,
   });
 });
 
@@ -112,14 +112,14 @@ for (const { label, amount, decimals, expected } of [
     assert.ok(decoded);
     assert.equal(decoded.rawAmount, amount.toString());
     assert.equal(decoded.amount, expected);
-    assert.equal(decoded.symbol, decimals === undefined || decimals < 0 || decimals > 30 ? "base units" : undefined);
+    assert.equal(decoded.symbol, undefined);
   });
 }
 
 test("missing metadata preserves raw amounts without inventing a symbol", () => {
   assert.deepEqual(decodeTokenEvent(transferEvent()), {
     kind: "token-transfer", name: "Transfer", from, to,
-    rawAmount: "15000000", amount: "15000000", symbol: "base units",
+    rawAmount: "15000000", amount: "15000000", symbol: undefined,
   });
 });
 

@@ -1,4 +1,4 @@
-import { addressFromBase58, toBase58, toHex0x, type ThruputClient, type IdentifiedEvent } from "@thruputchain/client";
+import { addressFromBase58, toBase58, toHex0x, type IdentifiedEvent } from "@thruputchain/client";
 
 import { parseContractAddress } from "@/lib/validation";
 
@@ -73,7 +73,26 @@ export async function loadAddressPageData(addressInput: string): Promise<Address
     const contractAddress = addressFromBase58(address);
     const nativeTokenAddress = addressFromBase58(nativeToken.address);
     const nativeTokenMetadata = { name: nativeToken.name, symbol: nativeToken.symbol, decimals: nativeToken.decimals } satisfies TokenMetadata;
-    const nativeTokenTransfersRequest = loadNativeTransfers(client, contractAddress, nativeTokenAddress);
+    const nativeTokenTransfersRequest =
+      address === nativeToken.address
+        ? Promise.resolve({ events: [] as IdentifiedEvent[], error: undefined })
+        : client
+            .getEvents({
+              filters: [
+                transferFilter({
+                  addresses: [nativeTokenAddress],
+                  topics: { from: contractAddress },
+                }),
+                transferFilter({
+                  addresses: [nativeTokenAddress],
+                  topics: { to: contractAddress },
+                }),
+              ],
+              start: { order: "descending", anchor: { kind: "atEnd" } },
+              limit: historyPageLimit(client, "events", ADDRESS_EVENT_LIMIT),
+            })
+            .then((page) => ({ events: page.events, error: undefined }))
+            .catch((error: unknown) => ({ events: [], error: toRpcFailure(error) }));
 
     const contractEventsRequest = client
       .getEvents({ filters: [{ addresses: [contractAddress] }], start: { order: "descending", anchor: { kind: "atEnd" } }, limit: historyPageLimit(client, "events", ADDRESS_EVENT_LIMIT) })
@@ -108,8 +127,8 @@ export async function loadAddressPageData(addressInput: string): Promise<Address
         rootTransactionsResult.error && nativeTokenTransfersResult.error
           ? rootTransactionsResult.error
           : undefined,
-      transactionHistoryPartial: Boolean(rootTransactionsResult.error || nativeTokenTransfersResult.partial),
-      nativeTokenTransfers: nativeTokenTransfersResult.events.slice(0, ADDRESS_EVENT_LIMIT).map((entry) => formatAddressEvent(entry, nativeTokenMetadata)),
+      transactionHistoryPartial: Boolean(rootTransactionsResult.error || nativeTokenTransfersResult.error),
+      nativeTokenTransfers: nativeTokenTransfersResult.events.map((entry) => formatAddressEvent(entry, nativeTokenMetadata)),
       nativeTokenTransfersError: nativeTokenTransfersResult.error,
       contractEvents: contractEventsResult.events.map((entry) =>
         formatAddressEvent(entry, toBase58(entry.event.address) === address ? metadata : undefined),
@@ -118,40 +137,6 @@ export async function loadAddressPageData(addressInput: string): Promise<Address
     };
   } catch (error) {
     return { status: "unavailable", address, rpcUrl, error: toRpcFailure(error) };
-  }
-}
-
-// A transaction may emit multiple transfers. Bound the scan even on empty pages.
-const MAX_TRANSFER_PAGES = 4;
-
-async function loadNativeTransfers(
-  client: ThruputClient,
-  account: ReturnType<typeof addressFromBase58>,
-  native: ReturnType<typeof addressFromBase58>,
-) {
-  const events: IdentifiedEvent[] = [];
-  if (toBase58(account) === toBase58(native)) return { events, partial: false, error: undefined };
-  const filters = [
-    transferFilter({ addresses: [native], topics: { from: account } }),
-    transferFilter({ addresses: [native], topics: { to: account } }),
-  ];
-  const transactions = new Set<string>();
-  let cursor: string | null = null;
-  try {
-    for (let i = 0; i < MAX_TRANSFER_PAGES; i++) {
-      const page = await client.getEvents({
-        filters,
-        limit: historyPageLimit(client, "events", ADDRESS_EVENT_LIMIT),
-        ...(cursor ? { cursor } : { start: { order: "descending", anchor: { kind: "atEnd" } } }),
-      });
-      events.push(...page.events);
-      for (const event of page.events) transactions.add(toBase58(event.transactionHash));
-      cursor = page.nextCursor;
-      if (!cursor || transactions.size >= ADDRESS_TX_LIMIT) return { events, partial: false, error: undefined };
-    }
-    return { events, partial: true, error: undefined };
-  } catch (error) {
-    return { events, partial: true, error: events.length ? undefined : toRpcFailure(error) };
   }
 }
 
@@ -192,7 +177,9 @@ function formatAddressEvent(
     sequenceNumber: entry.sequenceNumber,
     contractAddress: eventContractAddress,
     contractName: metadata?.name,
-    decoded: decodeTokenEvent(entry.event, metadata),
+    decoded: metadata?.decimals !== undefined
+      ? decodeTokenEvent(entry.event, metadata)
+      : undefined,
     topics: entry.event.topics.map(toHex0x),
     data: toHex0x(entry.event.data),
   };

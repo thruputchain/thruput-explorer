@@ -121,11 +121,11 @@ function AddressActivityTabs({
         />
       </TabsContent>
       <TabsContent value="transfers">
-        {data.metadata || data.contractEvents.some(isTokenTransferEvent) ? (
+        {data.metadata ? (
           <TokenContractTransfersCard
             events={data.contractEvents}
             error={data.contractEventsError}
-            decimals={data.metadata?.decimals}
+            decimals={data.metadata.decimals}
           />
         ) : (
           <NativeTokenTransfersCard
@@ -213,7 +213,7 @@ function TransactionHistoryCard({
       <CardContent>
         {partial && !error ? (
           <p role="status" className="mb-4 text-sm text-muted-foreground">
-            Transaction history may be incomplete.
+            Some activity sources are unavailable.
           </p>
         ) : null}
         {error ? (
@@ -364,9 +364,10 @@ function TokenContractTransfersCard({
             description="Raw events will appear here when the RPC returns emitted events for this address."
             error={error}
           />
-        ) : visibleEvents.length === 0 && decimals === undefined ? (
+        ) : decimals === undefined ? (
           <p className="text-sm text-muted-foreground">
-            Token decimals are unavailable. Check the Events tab for raw events.
+            Transfer details are unavailable because token decimals could not be
+            loaded. Raw events are available in the Events tab.
           </p>
         ) : visibleEvents.length === 0 ? (
           <p className="text-sm text-muted-foreground">

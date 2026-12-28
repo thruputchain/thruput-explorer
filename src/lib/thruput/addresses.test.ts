@@ -31,54 +31,6 @@ async function mockClient(t: TestContext) {
   return client;
 }
 
-test("a second transfer in one transaction does not displace a newer transaction", async (t) => {
-  const client = await mockClient(t);
-  t.mock.method(client, "getTransactionsByRootAddress", async () => ({
-    transactions: [{ transactionHash: hashFromBase58(hash(100)), blockHeight: 100n }],
-  }));
-  const first = Array.from({ length: 24 }, (_, i) => event(125 - i, BigInt(125 - i)));
-  const extra = event(125, 125n);
-  extra.sequenceNumber = 126;
-  extra.event.topics[0] = Token.v0_1.events.TransferEvent.signature;
-  t.mock.method(client, "getEvents", async (query: EventQuery) => {
-    if (query.filters.length === 1) return { events: [] };
-    return query.cursor === "0xab" ? { events: [event(101, 101n)] } : { events: [extra, ...first], nextCursor: "0xab" };
-  });
-  const result = await loadAddressPageData(address);
-  assert.equal(result.status, "ok");
-  assert.equal(result.transactions.at(-1)?.height, "101");
-  assert.equal(result.nativeTokenTransfers.length, 25);
-  assert.equal(result.transactionHistoryPartial, false);
-});
-
-test("keeps the first transfer page when the next page and root history fail", async (t) => {
-  const client = await mockClient(t);
-  t.mock.method(client, "getTransactionsByRootAddress", async () => { throw new Error("Roots unavailable"); });
-  t.mock.method(client, "getEvents", async (query: EventQuery) => {
-    if (query.filters.length === 1) return { events: [] };
-    if (query.cursor) throw new Error("Second page unavailable");
-    return { events: [event(1, 42n)], nextCursor: "0xab" };
-  });
-  const result = await loadAddressPageData(address);
-  assert.equal(result.status, "ok");
-  assert.equal(result.transactions[0].height, "42");
-  assert.equal(result.transactionsError, undefined);
-  assert.equal(result.nativeTokenTransfersError, undefined);
-  assert.equal(result.transactionHistoryPartial, true);
-});
-
-test("reports partial history when the transfer scan reaches its bound", async (t) => {
-  const client = await mockClient(t);
-  t.mock.method(client, "getTransactionsByRootAddress", async () => ({ transactions: [] }));
-  let pages = 0;
-  t.mock.method(client, "getEvents", async (query: EventQuery) =>
-    query.filters.length === 1 ? { events: [] } : { events: [], nextCursor: `0x0${++pages}` });
-  const result = await loadAddressPageData(address);
-  assert.equal(result.status, "ok");
-  assert.equal(pages, 4);
-  assert.equal(result.transactionHistoryPartial, true);
-});
-
 test("address merges incoming and outgoing native-token history with roots and deduplicates hashes, not events", async (t) => {
   const client = await mockClient(t);
   const incoming = event(2, 42n);
@@ -172,7 +124,7 @@ test("custom-token events retain raw evidence when decimals are unavailable", as
   const result = await loadAddressPageData(address);
   if (result.status !== "ok") assert.fail("Expected address data");
   const [view] = result.contractEvents;
-  assert.equal(view.decoded?.symbol, "base units");
+  assert.equal(view.decoded, undefined);
   assert.equal(view.txHash, hash(4));
   assert.equal(view.topics.length, emitted.event.topics.length);
   assert.equal(view.data, `0x${Buffer.from(emitted.event.data).toString("hex")}`);

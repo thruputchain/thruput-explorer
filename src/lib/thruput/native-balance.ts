@@ -1,5 +1,4 @@
 import { addressFromBase58, formatUnits, type ThruputClient } from "@thruputchain/client";
-import { NATIVE_DECIMALS } from "./client";
 
 export type NativeBalanceView = {
   rawBalance: string;
@@ -8,6 +7,8 @@ export type NativeBalanceView = {
   height: string;
 };
 
+const NATIVE_TOKEN_DECIMALS = 7;
+
 export async function getNativeBalance(client: ThruputClient, address: string): Promise<NativeBalanceView | undefined> {
   try {
     const balance = await client.getBalance({ address: addressFromBase58(address) });
@@ -15,7 +16,7 @@ export async function getNativeBalance(client: ThruputClient, address: string): 
 
     return {
       rawBalance,
-      amount: formatUnits(balance.rawBalance, NATIVE_DECIMALS),
+      amount: formatUnits(balance.rawBalance, NATIVE_TOKEN_DECIMALS),
       symbol: "native tokens",
       height: balance.stateBlockHeight.toString(),
     };
