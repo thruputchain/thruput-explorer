@@ -20,7 +20,7 @@ pnpm dev
 
 Open <http://localhost:3000>. Set `THRUPUT_RPC_URL` in `.env.local` to select a node; the default is `http://localhost:9545`. Restart the server after changing it. This replaces the old `GROUNDHOG_RPC_URL` setting; update existing deployment variables when upgrading.
 
-The explorer uses client **0.33.0** and protocol **0.23.0**. For local use, run `thruput node` in another terminal with CLI **0.50.0-rc.2** and its default devnode **0.1.38-rc.4**.
+The explorer uses client **0.34.0** and protocol **0.23.0**. For local use, run `thruput node` in another terminal with CLI **0.50.0-rc.4** and its default devnode **0.1.38-rc.6**.
 
 The client reads contract spec schema 3, including generic types such as `Operation<WalletRequest>`. Rebuild older contracts with SDK **0.68.0-rc.3** to show their specs. Block lookups require RPC wire **14.9.0** and a complete `block-query-v1` index. The index excludes genesis metadata.
 

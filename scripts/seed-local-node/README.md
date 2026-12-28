@@ -99,7 +99,7 @@ keeps every address and hash, and reconciliation needs no keys.
 
 Tests run with `pnpm test`.
 
-`pnpm test:seed:integration` requires Linux and CLI 0.50.0-rc.2 or newer, with its devnode's
+`pnpm test:seed:integration` requires Linux and CLI 0.50.0-rc.4 or newer, with its devnode's
 runtime libraries. It seeds an isolated node and verifies the report and terminal
 output, and that the explorer decodes the signed operation. It then loses every
 send response: the seed observes each transaction without another submission, and
