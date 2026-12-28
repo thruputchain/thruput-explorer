@@ -13,14 +13,17 @@ export function identifier(byte: number): string {
   return toBase58(new Uint8Array(32).fill(byte));
 }
 
-/** Wire results for the generated optional name, symbol and u32 decimals views. */
-export function metadataBatchResponse(values: [string | null | undefined, string | null | undefined, bigint | null | undefined]) {
+/** ERC20 wraps each metadata field in an option. Token returns the field directly. */
+export function metadataBatchResponse(
+  values: [string | null | undefined, string | null | undefined, bigint | null | undefined],
+  standard: "ERC20" | "Token" = "ERC20",
+) {
   return {
     stateBlockHeight: "42",
     results: values.map((value) => {
       if (value === undefined) return { output: { result: "fault" }, events: [], gasUsed: "1" };
       const writer = new CxsWriter();
-      writer.writeBool(value !== null);
+      if (standard === "ERC20") writer.writeBool(value !== null);
       if (typeof value === "string") writer.writeString(value, 1024);
       else if (typeof value === "bigint") writer.writeUint32(value);
       return { output: { result: "return", returnData: toHex0x(writer.finish()) }, events: [], gasUsed: "1" };

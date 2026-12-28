@@ -18,8 +18,8 @@ importers:
         specifier: 5.3.1
         version: 5.3.1
       '@thruputchain/client':
-        specifier: 0.33.0
-        version: 0.33.0
+        specifier: 0.34.0
+        version: 0.34.0
       '@thruputchain/protocol':
         specifier: 0.23.0
         version: 0.23.0
@@ -64,8 +64,8 @@ importers:
         specifier: 0.23.0
         version: 0.23.0
       '@thruputchain/testkit':
-        specifier: 0.6.0
-        version: 0.6.0(@thruputchain/client@0.33.0)
+        specifier: 0.7.0
+        version: 0.7.0(@thruputchain/client@0.34.0)
       '@types/node':
         specifier: ^22.20.7
         version: 22.20.7
@@ -1589,8 +1589,8 @@ packages:
   '@tailwindcss/postcss@4.3.5':
     resolution: {integrity: sha512-FAV37Tlx9wBiT/hkfgVD0Q6CWsP2oUX3lf28nrfjW8+ksILjnpuFulUqWDfNR4/ZiEHHDRBX8DUTzD1Rys687A==}
 
-  '@thruputchain/client@0.33.0':
-    resolution: {integrity: sha512-g97J29YxHKYcuVVRsh6eVJ2ZA0ulrBOXdT2FhKvDv9/xxEaMhVlqDai6KjzBsHNSHj6V5fMPeDH2zJmBM2vU9g==}
+  '@thruputchain/client@0.34.0':
+    resolution: {integrity: sha512-Mt1FMYdIQAwKeEWEU3GwQG5TQhSnb1SCty/cYW4UzkxlQ8lYST9LD8NgIYrj+LgeKAAuWbTBN6dAdjPwMU6u4A==}
     engines: {node: '>=22.12.0'}
 
   '@thruputchain/contract-spec@0.23.0':
@@ -1601,11 +1601,11 @@ packages:
     resolution: {integrity: sha512-sjHv/R33okezNXdwuWXmpuge9Kis3d+j8LVpdhyQHkUw2+0DVTsS9la4zL2tpYR7F+/OLO6MRBSPzAg72lZkSg==}
     engines: {node: '>=22.12.0'}
 
-  '@thruputchain/testkit@0.6.0':
-    resolution: {integrity: sha512-80qAF8zJ9SUmIotOMIclono984pNiJsDIZL5ORPYB3hY2w18f44ghnPATyMC/flCcYr4Ow0DdSlR7XPzAbWmfQ==}
+  '@thruputchain/testkit@0.7.0':
+    resolution: {integrity: sha512-IBmgCvNU+kk6l1qa3P95qsfCC0T5xY2c5ltpO1oDnIubC1V8R0mduQtiWSuf6h23ux7laGvaVuBWDdReXtcnjg==}
     engines: {node: '>=22.12.0'}
     peerDependencies:
-      '@thruputchain/client': ^0.33.0
+      '@thruputchain/client': ^0.34.0
 
   '@thruputchain/xdr@0.23.0':
     resolution: {integrity: sha512-M1bhJy1YcySEvr+ZZLem+FeLDgEn89/mZNtRoUnI7aELTWuCoIuBYiPd7wSW1iXB5NOY6sKzoPrQewugbd94aw==}
@@ -4686,7 +4686,7 @@ snapshots:
       postcss: 8.5.32
       tailwindcss: 4.3.5
 
-  '@thruputchain/client@0.33.0':
+  '@thruputchain/client@0.34.0':
     dependencies:
       '@noble/ed25519': 3.3.0
       '@noble/hashes': 2.5.0
@@ -4707,9 +4707,9 @@ snapshots:
       '@scure/base': 2.0.0
       '@thruputchain/xdr': 0.23.0
 
-  '@thruputchain/testkit@0.6.0(@thruputchain/client@0.33.0)':
+  '@thruputchain/testkit@0.7.0(@thruputchain/client@0.34.0)':
     dependencies:
-      '@thruputchain/client': 0.33.0
+      '@thruputchain/client': 0.34.0
 
   '@thruputchain/xdr@0.23.0': {}
 

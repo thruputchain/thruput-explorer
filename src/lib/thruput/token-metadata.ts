@@ -1,5 +1,5 @@
 import { addressFromBase58, type ThruputClient } from "@thruputchain/client";
-import { ERC20Metadata } from "@thruputchain/client/contracts";
+import { ERC20Metadata, TokenMetadata as StandardMetadata } from "@thruputchain/client/contracts";
 
 import { NATIVE_TOKEN_ADDRESS } from "./client";
 
@@ -23,10 +23,30 @@ export async function getTokenMetadata(client: ThruputClient, address: string): 
   const builtIn = getBuiltInTokenMetadata(address);
   if (builtIn) return builtIn;
   const contract = addressFromBase58(address);
+  const erc20 = await readMetadata(client, contract, ERC20Metadata.v0_1);
+  if (!erc20?.retry) return erc20?.fields;
+  const token = await readMetadata(client, contract, StandardMetadata.v0_1);
+  if (!token?.fields) return erc20.fields;
+  if (!erc20.fields) return token.fields;
+  if (token.height !== erc20.height) {
+    return erc20.fields.decimals === undefined && token.fields.decimals !== undefined ? token.fields : erc20.fields;
+  }
+  return {
+    name: token.fields.name ?? erc20.fields.name,
+    symbol: token.fields.symbol ?? erc20.fields.symbol,
+    decimals: token.fields.decimals ?? erc20.fields.decimals,
+  };
+}
+
+async function readMetadata(
+  client: ThruputClient,
+  contract: ReturnType<typeof addressFromBase58>,
+  metadata: typeof ERC20Metadata.v0_1 | typeof StandardMetadata.v0_1,
+) {
   const response = await client.readViews({ calls: [
-    ERC20Metadata.v0_1.name.viewRequest({ address: contract }),
-    ERC20Metadata.v0_1.symbol.viewRequest({ address: contract }),
-    ERC20Metadata.v0_1.decimals.viewRequest({ address: contract }),
+    metadata.name.viewRequest({ address: contract }),
+    metadata.symbol.viewRequest({ address: contract }),
+    metadata.decimals.viewRequest({ address: contract }),
   ] }).catch(() => undefined);
   if (!response) return undefined;
   const [nameResult, symbolResult, decimalsResult] = response.results;
@@ -34,12 +54,15 @@ export async function getTokenMetadata(client: ThruputClient, address: string): 
   const symbol = symbolResult.kind === "return" ? symbolResult.value : undefined;
   const decimals = decimalsResult.kind === "return" ? decimalsResult.value : undefined;
 
-  if (name == null && symbol == null && decimals == null) return undefined;
-
   return {
-    name: name ?? undefined,
-    symbol: symbol ?? undefined,
-    decimals: normalizeDecimals(decimals),
+    height: response.stateBlockHeight,
+    retry: symbolResult.kind !== "unsupported" && decimalsResult.kind !== "unsupported" &&
+      (symbol == null || decimals == null),
+    fields: name == null && symbol == null && decimals == null ? undefined : {
+      name: name ?? undefined,
+      symbol: symbol ?? undefined,
+      decimals: normalizeDecimals(decimals),
+    },
   };
 }
 

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { addressFromBase58, fromHex0x, type EmittedEvent } from "@thruputchain/client";
-import { thruput_erc20_if as ERC20, decodeERC20Event } from "@thruputchain/client/contracts";
+import { thruput_erc20_if as ERC20, thruput_token_if as Token, decodeERC20Event } from "@thruputchain/client/contracts";
 import { CxsWriter, Int128Codec } from "@thruputchain/protocol";
 
 import { identifier, transferEvent } from "./test-fixtures";
@@ -11,6 +11,33 @@ import { decodeTokenEvent } from "./token-events";
 const from = identifier(0x11);
 const to = identifier(0x22);
 const zero = identifier(0);
+
+test("negative Token movements remain raw events", () => {
+  const { TransferEvent, MintEvent, BurnEvent } = Token.v0_1.events;
+  const event = transferEvent();
+  const writer = new CxsWriter();
+  writer.writeInt128(-1n);
+  event.data = writer.finish();
+  event.topics[0] = TransferEvent.signature;
+  assert.equal(decodeTokenEvent(event), undefined);
+  for (const descriptor of [MintEvent, BurnEvent]) {
+    event.topics = [descriptor.signature, addressFromBase58(from)];
+    assert.equal(decodeTokenEvent(event), undefined);
+  }
+});
+
+test("Token uses explicit mint and burn events and accepts a zero participant", () => {
+  const event = transferEvent({ to: zero });
+  const { TransferEvent, MintEvent, BurnEvent } = Token.v0_1.events;
+  event.topics[0] = TransferEvent.signature;
+  assert.equal(decodeTokenEvent(event)?.kind, "token-transfer");
+  event.topics = [MintEvent.signature, addressFromBase58(to)];
+  assert.equal(decodeTokenEvent(event)?.to, to);
+  event.topics = [BurnEvent.signature, addressFromBase58(from)];
+  assert.deepEqual(decodeTokenEvent(event), {
+    kind: "token-burn", name: "Burn", from, rawAmount: "15000000", amount: "15000000", symbol: undefined,
+  });
+});
 
 test("decodes a captured rc.16 HOG transfer with the renamed event signature", () => {
   const event = {
@@ -49,16 +76,12 @@ test("shared fixture encodes a real ERC20 TransferEvent with deterministic defau
   });
 });
 
-for (const { name, options, participants } of [
-  { name: "Transfer", options: { from, to }, participants: { from, to } },
-  { name: "Mint", options: { from: zero, to }, participants: { to } },
-  { name: "Burn", options: { from, to: zero }, participants: { from } },
-]) {
-  test(`classifies ${name} and exposes only its participants`, () => {
+for (const options of [{ from, to }, { from: zero, to }, { from, to: zero }]) {
+  test(`preserves ERC20 participants ${options.from} and ${options.to}`, () => {
     assert.deepEqual(decodeTokenEvent(transferEvent(options), { symbol: "TEST", decimals: 7 }), {
-      kind: `token-${name.toLowerCase()}`,
-      name,
-      ...participants,
+      kind: "token-transfer",
+      name: "Transfer",
+      ...options,
       rawAmount: "15000000",
       amount: "1.5",
       symbol: "TEST",

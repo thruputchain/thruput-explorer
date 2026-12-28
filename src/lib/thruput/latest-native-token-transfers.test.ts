@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { test } from "node:test";
 
 import { MockTransport, addressFromBase58, createThruputClient, hashFromBase58, type EventPage } from "@thruputchain/client";
-import { thruput_erc20_if as ERC20 } from "@thruputchain/client/contracts";
+import { thruput_erc20_if as ERC20, thruput_token_if as Token } from "@thruputchain/client/contracts";
 
 import { NATIVE_TOKEN_ADDRESS } from "./client";
 import { loadLatestNativeTokenTransfers } from "./latest-native-token-transfers";
@@ -56,11 +56,11 @@ for (const populated of [false, true]) {
         },
         {
           txHash: identifier(0xef), blockHeight: "41", sequenceNumber: 17,
-          name: "Mint", from: undefined, to, amount: "0.0000001", symbol: "native tokens",
+          name: "Transfer", from: zero, to, amount: "0.0000001", symbol: "native tokens",
         },
         {
           txHash: identifier(0xfa), blockHeight: "0", sequenceNumber: 0,
-          name: "Burn", from, to: undefined, amount: "0", symbol: "native tokens",
+          name: "Transfer", from, to: zero, amount: "0", symbol: "native tokens",
         },
       ] : [],
     });
@@ -68,7 +68,7 @@ for (const populated of [false, true]) {
     assert.deepEqual(getEvents.mock.calls[0].arguments, [{
       filters: [{
         addresses: [addressFromBase58(NATIVE_TOKEN_ADDRESS)],
-        topics: { topic0: [ERC20.v0_1.events.TransferEvent.signature] },
+        topics: { topic0: [ERC20.v0_1.events.TransferEvent.signature, Token.v0_1.events.TransferEvent.signature] },
       }],
       start: { order: "descending", anchor: { kind: "atEnd" } },
       limit: 6,

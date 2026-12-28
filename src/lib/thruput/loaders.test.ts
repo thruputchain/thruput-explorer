@@ -105,11 +105,33 @@ test("partial custom-token metadata preserves successful fields", async (t) => {
   assert.deepEqual(await getTokenMetadata(client, hash), {
     name: "Thruput", symbol: undefined, decimals: undefined,
   });
-  assert.equal(request.mock.callCount(), 1);
+  assert.equal(request.mock.callCount(), 2);
   const calls = [ERC20Metadata.v0_1.name, ERC20Metadata.v0_1.symbol, ERC20Metadata.v0_1.decimals];
   const [method, params] = request.mock.calls[0].arguments;
   assert.equal(method, "simulateInvocations");
   assert.equal((params as { invocations: unknown[] }).invocations.length, calls.length);
+});
+
+test("Token decimals take precedence over partial ERC20 metadata", async (t) => {
+  const transport = new MockTransport();
+  const client = await createThruputClient({ transport });
+  const responses = [
+    metadataBatchResponse(["Partial", undefined, undefined]),
+    metadataBatchResponse(["Token", "TOK", 0n], "Token"),
+  ];
+  t.mock.method(transport, "request", async () => responses.shift());
+  assert.deepEqual(await getTokenMetadata(client, hash), { name: "Token", symbol: "TOK", decimals: 0 });
+});
+
+test("fills missing decimals without losing same-height ERC20 fields", async (t) => {
+  const transport = new MockTransport();
+  const client = await createThruputClient({ transport });
+  const responses = [
+    metadataBatchResponse(["Gold", "GLD", null]),
+    metadataBatchResponse([undefined, undefined, 2n], "Token"),
+  ];
+  t.mock.method(transport, "request", async () => responses.shift());
+  assert.deepEqual(await getTokenMetadata(client, hash), { name: "Gold", symbol: "GLD", decimals: 2 });
 });
 
 test("latest feed reports RPC failure instead of an empty successful feed", async (t) => {

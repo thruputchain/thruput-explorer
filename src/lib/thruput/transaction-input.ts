@@ -1,4 +1,5 @@
 import {
+  deriveEntrypointID,
   hashFromBase58,
   hashContract,
   toBase58,
@@ -20,7 +21,9 @@ import {
   specIdKey,
   type ContractSpec,
 } from "@thruputchain/client/contract";
-import { DefaultWalletSpec, ERC20Spec } from "@thruputchain/client/contracts";
+import {
+  DefaultWalletSpec, ERC20Spec, ERC20PermitSpec, InterfaceDiscoverySpec, TokenSpec, TokenPermitSpec,
+} from "@thruputchain/client/contracts";
 import {
   ContractType,
   HogexecPrecompiledNativeContracts,
@@ -121,6 +124,20 @@ function describeMint(mint: WalletMint, budget: DisplayBudget): MintView {
   };
 }
 
+const nativeTokenSpecs = new Map<string, ContractSpec>();
+const nativeInterfaces = new Set([
+  "ERC20", "ERC20Permit", "ThruputToken", "ThruputTokenMint",
+  "ThruputTokenPermit", "ThruputInterfaceDiscovery",
+]);
+for (const spec of [ERC20Spec, ERC20PermitSpec, TokenSpec, TokenPermitSpec, InterfaceDiscoverySpec]) {
+  for (const iface of spec.interfaces) {
+    if (!nativeInterfaces.has(iface.name)) continue;
+    for (const method of iface.methods) {
+      nativeTokenSpecs.set(toHex0x(deriveEntrypointID(iface.name, iface.vers, method.name)), spec);
+    }
+  }
+}
+
 /** Input identity is verified; spec selection remains a separately labelled preview. */
 export async function loadTransactionInput(
   client: ThruputClient,
@@ -186,7 +203,7 @@ export async function loadTransactionInput(
             spec = DefaultWalletSpec;
             wallet = true;
           }
-          if (hash === tokenHash) spec = ERC20Spec;
+          if (hash === tokenHash) spec = nativeTokenSpecs.get(view.selector);
           if (spec) view.source = "native";
           view.metadata = spec
             ? "Built-in native ABI preview; native identity does not authenticate runtime code or historical behavior."

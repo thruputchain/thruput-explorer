@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { test, type TestContext } from "node:test";
 
 import { MockTransport, addressFromBase58, addressToStrkey, createThruputClient, hashFromBase58, toBase58, type EventQuery, type IdentifiedEvent } from "@thruputchain/client";
-import { thruput_erc20_if as ERC20 } from "@thruputchain/client/contracts";
+import { thruput_erc20_if as ERC20, thruput_token_if as Token } from "@thruputchain/client/contracts";
 
 import { loadAddressPageData } from "./addresses";
 import { NATIVE_TOKEN_ADDRESS } from "./client";
@@ -35,6 +35,7 @@ test("address merges incoming and outgoing native-token history with roots and d
   const client = await mockClient(t);
   const incoming = event(2, 42n);
   const outgoing = event(3, 43n, { from: address, to: peer });
+  outgoing.event.topics[0] = Token.v0_1.events.TransferEvent.signature;
   const repeated = { ...incoming, transactionHash: hashFromBase58(hash(2)), sequenceNumber: 4 };
   const emitted = event(4, 44n, { contractAddress: address });
   const roots = t.mock.method(client, "getTransactionsByRootAddress", async () => ({ transactions: [
@@ -74,7 +75,10 @@ test("address merges incoming and outgoing native-token history with roots and d
       filters: [
         ERC20.v0_1.events.TransferEvent.filter({ addresses: [addressFromBase58(NATIVE_TOKEN_ADDRESS)], topics: { from: addressFromBase58(address) } }),
         ERC20.v0_1.events.TransferEvent.filter({ addresses: [addressFromBase58(NATIVE_TOKEN_ADDRESS)], topics: { to: addressFromBase58(address) } }),
-      ],
+      ].map((filter) => ({
+        ...filter,
+        topics: { ...filter.topics, topic0: [ERC20.v0_1.events.TransferEvent.signature, Token.v0_1.events.TransferEvent.signature] },
+      })),
       start: { order: "descending", anchor: { kind: "atEnd" } }, limit: 25,
     },
     { filters: [{ addresses: [addressFromBase58(address)] }], start: { order: "descending", anchor: { kind: "atEnd" } }, limit: 25 },
